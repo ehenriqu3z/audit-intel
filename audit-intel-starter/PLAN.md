@@ -139,7 +139,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `05-connectors-and-strict-mappings.md` covers the adapter pattern, why a silent mapping default is a classic IPE failure (for example `I` mapped to active), and how API connectors will plug in.
 
 ### T1.6 Snapshots, manifest, run log and code identity
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.5
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.5
 - **Build:**
   - Write deterministic Parquet snapshots to `runs/<run_id>/snapshots/`.
   - `manifest.json` (with a JSON Schema) records:

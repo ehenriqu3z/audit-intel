@@ -10,3 +10,4 @@ external auditor would ask, and whether we've answered it yet.
 | 03 | [03-common-data-model-and-reference-data.md](03-common-data-model-and-reference-data.md) | T1.3 | Why a shared model makes the engine system-agnostic, and why registers and catalogs are IPE too |
 | 04 | [04-synthetic-data-answer-keys-and-negative-tests.md](04-synthetic-data-answer-keys-and-negative-tests.md) | T1.4 | Seeded randomness, why "must not flag" cases matter as much as hits, and boundary testing |
 | 05 | [05-connectors-and-strict-mappings.md](05-connectors-and-strict-mappings.md) | T1.5 | The adapter pattern, why a silent mapping default is a classic IPE failure, and how API connectors will plug in |
+| 06 | [06-evidence-hashes-manifests-and-code-identity.md](06-evidence-hashes-manifests-and-code-identity.md) | T1.6 | What a hash proves and what it does not, why development/production runs must be distinguishable, and change-management testing |

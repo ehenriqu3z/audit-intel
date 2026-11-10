@@ -1,2 +1,45 @@
 """Snapshots, hashing, manifest, run log and verification: the tamper-evident
 evidence layer an external auditor re-performs against. See PLAN.md T1.6, T1.11."""
+
+from auditintel.evidence.code_identity import (
+    CodeIdentity,
+    compute_code_identity,
+    git_head,
+    has_tag_at_head,
+    hash_source_tree,
+    is_dirty,
+    run_classification,
+)
+from auditintel.evidence.manifest import (
+    CodeIdentityRecord,
+    Manifest,
+    ReferenceDataHashes,
+    SourceEvidence,
+    generate_manifest_schema,
+    manifest_schema_path,
+)
+from auditintel.evidence.run import RunContext, create_run_directory, generate_run_id
+from auditintel.evidence.run_log import RunLog
+from auditintel.evidence.snapshot import SnapshotResult, write_snapshot
+
+__all__ = [
+    "CodeIdentity",
+    "CodeIdentityRecord",
+    "Manifest",
+    "ReferenceDataHashes",
+    "RunContext",
+    "RunLog",
+    "SnapshotResult",
+    "SourceEvidence",
+    "compute_code_identity",
+    "create_run_directory",
+    "generate_manifest_schema",
+    "generate_run_id",
+    "git_head",
+    "has_tag_at_head",
+    "hash_source_tree",
+    "is_dirty",
+    "manifest_schema_path",
+    "run_classification",
+    "write_snapshot",
+]

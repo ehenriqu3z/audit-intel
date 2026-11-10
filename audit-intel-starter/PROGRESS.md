@@ -268,3 +268,63 @@ when rule logic actually needs entitlement data.
 
 ---
 
+## 2026-11-10 - T1.6 Snapshots, manifest, run log and code identity - DONE
+
+**What changed:**
+- `src/auditintel/evidence/snapshot.py`: `write_snapshot` -- fixed column
+  order and dtype from the pydantic model (not dict iteration order),
+  rows sorted by full serialized content (not upstream order), Parquet
+  via pyarrow with no embedded wall-clock difference (verified with a
+  real 1.1s sleep between two writes).
+- `src/auditintel/evidence/code_identity.py`: `compute_code_identity`
+  (git HEAD, a dirty flag scoped to this directory via `git status --
+  .`, a SHA-256 over all of `src/` independent of git) and
+  `run_classification` (`production` only when clean *and* HEAD is
+  exactly tagged).
+- `src/auditintel/evidence/manifest.py`: `Manifest` pydantic model
+  (config/mapping/reference-data hashes, code identity, requirements.lock
+  hash + Python version, per-source evidence, status, run_classification)
+  and `generate_manifest_schema()`. Committed
+  `src/auditintel/evidence/manifest.schema.json`, generated from the
+  model, with a test guarding it never silently drifts.
+- `src/auditintel/evidence/run_log.py`: `RunLog`, append-only JSONL with
+  wall-clock timestamps (explicitly permitted here per CLAUDE.md rule 4).
+- `src/auditintel/evidence/run.py`: `RunContext` (`start`/`add_source`/`finalize`),
+  `create_run_directory` (refuses to overwrite an existing run directory),
+  `generate_run_id`.
+- Fixed a latent bug from T1.5: `mapping.py`'s `_date_field_names` checked
+  `get_origin(annotation) is Union`, which is `False` for Python's native
+  `X | None` syntax (returns `types.UnionType`, not `typing.Union`) --
+  meant optional date fields (`termination_date`, `rehire_date`,
+  `last_login`) silently skipped explicit ISO-8601 validation and relied
+  on pydantic's own date coercion instead. Fixed in both `mapping.py` and
+  the new `snapshot.py` (same pattern, caught while writing it there).
+- `tests/test_snapshot.py`, `tests/test_code_identity.py`,
+  `tests/test_run.py`: identical-input byte-identical hashes, row-order
+  independence, fixed dtypes, no wall-clock difference; code identity
+  tested against isolated temporary git repos (this repo is always dirty
+  mid-development, so the "clean + tagged = production" path can't be
+  tested reliably against it); directory-overwrite refusal; a successful
+  run's manifest validates against the independently-loaded JSON Schema
+  via `jsonschema`; a failed run keeps its partial snapshots and still
+  produces a schema-valid `FAILED` manifest; two fresh runs from
+  identical inputs produce identical content hashes.
+- `docs/learning/06-evidence-hashes-manifests-and-code-identity.md`,
+  `docs/learning/00-index.md` updated.
+- `PLAN.md`: T1.6 status TODO -> DONE, Attempts 0 -> 1.
+
+**Tests:** `pytest -q` - 63 passed (48 prior + 15 new). `ruff check .` -
+all checks passed. Manually verified end-to-end (generate -> pull ->
+snapshot -> manifest -> jsonschema validation -> overwrite refusal) via
+the installed package before writing the formal test suite.
+
+**Scope note:** `auditintel run` (the CLI command) is still a stub --
+T1.6 only builds the evidence-writing infrastructure
+(`RunContext`/`Manifest`/snapshots/log). Wiring it into a real pipeline
+that pulls all populations, reconciles them, and evaluates rules is
+T1.7/T1.8.
+
+**Next:** T1.7 Normalize, match, reconcile and exclusions.
+
+---
+

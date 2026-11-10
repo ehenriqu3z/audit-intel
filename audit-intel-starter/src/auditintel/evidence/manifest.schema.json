@@ -1,0 +1,207 @@
+{
+  "$defs": {
+    "CodeIdentityRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "dirty": {
+          "title": "Dirty",
+          "type": "boolean"
+        },
+        "git_head": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Git Head"
+        },
+        "src_sha256": {
+          "title": "Src Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "git_head",
+        "dirty",
+        "src_sha256"
+      ],
+      "title": "CodeIdentityRecord",
+      "type": "object"
+    },
+    "ReferenceDataHashes": {
+      "additionalProperties": false,
+      "properties": {
+        "data_sha256": {
+          "title": "Data Sha256",
+          "type": "string"
+        },
+        "metadata_sha256": {
+          "title": "Metadata Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "data_sha256",
+        "metadata_sha256"
+      ],
+      "title": "ReferenceDataHashes",
+      "type": "object"
+    },
+    "SourceEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "connector_type": {
+          "title": "Connector Type",
+          "type": "string"
+        },
+        "control_total": {
+          "title": "Control Total",
+          "type": "integer"
+        },
+        "file_path": {
+          "title": "File Path",
+          "type": "string"
+        },
+        "filters": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Filters",
+          "type": "array"
+        },
+        "raw_row_count": {
+          "title": "Raw Row Count",
+          "type": "integer"
+        },
+        "snapshot_sha256": {
+          "title": "Snapshot Sha256",
+          "type": "string"
+        },
+        "source_sha256": {
+          "title": "Source Sha256",
+          "type": "string"
+        },
+        "system": {
+          "title": "System",
+          "type": "string"
+        }
+      },
+      "required": [
+        "system",
+        "connector_type",
+        "file_path",
+        "source_sha256",
+        "raw_row_count",
+        "snapshot_sha256",
+        "control_total"
+      ],
+      "title": "SourceEvidence",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One run's complete evidence manifest.",
+  "properties": {
+    "as_of_date": {
+      "format": "date",
+      "title": "As Of Date",
+      "type": "string"
+    },
+    "code_identity": {
+      "$ref": "#/$defs/CodeIdentityRecord"
+    },
+    "config_sha256": {
+      "title": "Config Sha256",
+      "type": "string"
+    },
+    "control_id": {
+      "title": "Control Id",
+      "type": "string"
+    },
+    "control_version": {
+      "title": "Control Version",
+      "type": "string"
+    },
+    "failure_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Failure Reason"
+    },
+    "mapping_sha256": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Mapping Sha256",
+      "type": "object"
+    },
+    "python_version": {
+      "title": "Python Version",
+      "type": "string"
+    },
+    "reference_data_sha256": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ReferenceDataHashes"
+      },
+      "title": "Reference Data Sha256",
+      "type": "object"
+    },
+    "requirements_lock_sha256": {
+      "title": "Requirements Lock Sha256",
+      "type": "string"
+    },
+    "run_classification": {
+      "enum": [
+        "production",
+        "development"
+      ],
+      "title": "Run Classification",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/SourceEvidence"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "PASSED",
+        "FAILED"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "control_id",
+    "control_version",
+    "as_of_date",
+    "config_sha256",
+    "mapping_sha256",
+    "reference_data_sha256",
+    "code_identity",
+    "requirements_lock_sha256",
+    "python_version",
+    "status",
+    "run_classification"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

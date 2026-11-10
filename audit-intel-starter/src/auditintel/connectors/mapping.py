@@ -13,6 +13,7 @@ fallback somewhere, instead of being investigated.
 from __future__ import annotations
 
 import re
+import types
 from datetime import date
 from pathlib import Path
 from typing import Any, Literal, Union, get_args, get_origin, get_type_hints
@@ -70,7 +71,8 @@ def _date_field_names(model_cls: type[BaseModel]) -> set[str]:
         if annotation is date:
             names.add(field_name)
             continue
-        if get_origin(annotation) is Union and date in get_args(annotation):
+        origin = get_origin(annotation)
+        if origin in (Union, types.UnionType) and date in get_args(annotation):
             names.add(field_name)
     return names
 
