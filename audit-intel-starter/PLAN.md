@@ -71,7 +71,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `02-sox-itgc-and-ipe-primer.md` covers ICFR, ITGCs vs application controls, IPE completeness and accuracy, management review precision, and why the tool itself becomes in scope.
 
 ### T1.3 Common data model, config and reference-data schemas
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.2
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.2
 - **Build pydantic models for:**
   - `Identity`: id, status, hire, termination and rehire dates, department, prior department, manager, worker type.
   - `Account`: system, account id, identity key, status, account type, last login, created date.

@@ -1,0 +1,68 @@
+# Sample control configuration for UAR-Q (docs/audit/control-narrative.md).
+# Schema: src/auditintel/model/control_config.py:ControlConfig
+#
+# Paths below point at files later tasks create (mappings in T1.5,
+# synthetic population/control-total data in T1.4). This file validates
+# against the schema today; it will not be runnable end to end until
+# those tasks land.
+
+control_id: UAR-Q
+control_version: "1.0.0"
+as_of_date: "2026-03-31"
+review_window_start: "2026-04-01"
+review_window_end: "2026-04-14"
+remediation_sla_days: 5
+
+populations:
+  - system: hris
+    connector: csv
+    mapping: config/mappings/hris.yaml
+    current_path: data/synthetic/hris/p1.csv
+    prior_path: data/synthetic/hris/p0.csv
+    follow_up_path: data/synthetic/hris/p2.csv
+    control_total_path: data/synthetic/hris/control_totals.json
+    scoping_filters:
+      - field: worker_type
+        operator: in
+        value: [employee, contractor]
+        rationale: >
+          Both employees and contractors can hold directory and ERP
+          access and must be reviewed; excluding contractors would leave
+          a class of active accounts entirely unreviewed.
+
+  - system: directory
+    connector: csv
+    mapping: config/mappings/directory.yaml
+    current_path: data/synthetic/directory/p1.csv
+    prior_path: data/synthetic/directory/p0.csv
+    follow_up_path: data/synthetic/directory/p2.csv
+    control_total_path: data/synthetic/directory/control_totals.json
+    scoping_filters:
+      - field: account_type
+        operator: not_in
+        value: [disabled_placeholder]
+        rationale: >
+          Disabled-placeholder accounts are a directory housekeeping
+          artifact (never assigned to a person), not a reviewable access
+          grant; excluding them is scoping, not data loss, and is logged
+          as such in exclusions.csv.
+
+  - system: erp
+    connector: csv
+    mapping: config/mappings/erp.yaml
+    current_path: data/synthetic/erp/p1.csv
+    prior_path: data/synthetic/erp/p0.csv
+    follow_up_path: data/synthetic/erp/p2.csv
+    control_total_path: data/synthetic/erp/control_totals.json
+    scoping_filters: []
+
+rule_pack: uar_core
+rule_pack_version: "1.0.0"
+rule_params:
+  dormant_days: 90
+
+reference_data:
+  service_account_register: config/reference/service_account_register.csv
+  privileged_catalog: config/reference/privileged_entitlement_catalog.csv
+  department_entitlement_map: config/reference/department_entitlement_map.csv
+  application_owner_map: config/reference/application_owner_map.csv

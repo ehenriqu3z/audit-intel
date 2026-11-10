@@ -1,0 +1,5 @@
+department,system,entitlement
+Finance,erp,FINANCE_APPROVER
+Finance,erp,AP_CLERK
+IT,directory,Domain Admins
+IT,erp,SYSTEM_ADMIN
