@@ -20,4 +20,11 @@ class Entitlement(BaseModel):
     system: str
     account_id: str
     entitlement: str
-    privileged: bool
+    privileged: bool = False
+    """Defaults to False because a raw source export never carries this
+    flag -- privilege is determined by cross-referencing the privileged
+    entitlement catalog (config/reference/), itself governed reference
+    data (PLAN.md T1.3), not something a connector's mapping can read off
+    the source system. Engine code (T1.7+) overwrites this after the
+    cross-reference; a connector-loaded Entitlement should never be
+    treated as authoritative on privilege."""

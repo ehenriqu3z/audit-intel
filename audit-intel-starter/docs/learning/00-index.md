@@ -8,3 +8,5 @@ external auditor would ask, and whether we've answered it yet.
 | 01 | [01-project-structure.md](01-project-structure.md) | T1.1 | Packages, editable installs, lock files, why a pinned environment matters for re-performance |
 | 02 | [02-sox-itgc-and-ipe-primer.md](02-sox-itgc-and-ipe-primer.md) | T1.2 | ICFR, ITGCs vs. application controls, IPE completeness/accuracy, review precision, why the tool itself is in scope |
 | 03 | [03-common-data-model-and-reference-data.md](03-common-data-model-and-reference-data.md) | T1.3 | Why a shared model makes the engine system-agnostic, and why registers and catalogs are IPE too |
+| 04 | [04-synthetic-data-answer-keys-and-negative-tests.md](04-synthetic-data-answer-keys-and-negative-tests.md) | T1.4 | Seeded randomness, why "must not flag" cases matter as much as hits, and boundary testing |
+| 05 | [05-connectors-and-strict-mappings.md](05-connectors-and-strict-mappings.md) | T1.5 | The adapter pattern, why a silent mapping default is a classic IPE failure, and how API connectors will plug in |

@@ -1,0 +1,30 @@
+# Maps the raw HRIS export (hris/*.csv, column names emp_id/emp_status/...)
+# into the common model's Identity. Strict mode: any emp_status or
+# worker_type value not listed under synonyms fails the run.
+system: hris
+target: identity
+
+columns:
+  identity_id: emp_id
+  status: emp_status
+  hire_date: hire_dt
+  termination_date: term_dt
+  rehire_date: rehire_dt
+  department: dept
+  prior_department: prior_dept
+  manager: mgr_emp_id
+  worker_type: worker_type
+
+id_fields:
+  - identity_id
+  - manager
+
+synonyms:
+  status:
+    Active: active
+    ACTIVE: active
+    Terminated: terminated
+    LOA: leave_of_absence
+  worker_type:
+    Employee: employee
+    Contractor: contractor

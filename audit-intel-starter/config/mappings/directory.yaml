@@ -1,0 +1,25 @@
+# Maps the raw directory (Entra-like) export (directory/*.csv, column
+# names guid/status/acct_type/upn_key/...) into the common model's
+# Account. Strict mode: any status or acct_type value not listed under
+# synonyms fails the run.
+system: directory
+target: account
+
+columns:
+  account_id: guid
+  identity_key: upn_key
+  status: status
+  account_type: acct_type
+  last_login: last_signin
+  created_date: created_on
+
+id_fields:
+  - identity_key
+
+synonyms:
+  status:
+    Enabled: active
+    Disabled: inactive
+  account_type:
+    User: standard
+    Service: service

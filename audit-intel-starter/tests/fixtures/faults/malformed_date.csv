@@ -1,0 +1,2 @@
+emp_id,emp_status,hire_dt,term_dt,rehire_dt,dept,prior_dept,mgr_emp_id,worker_type
+E5005,Active,06/01/2020,,,Operations,,E1999,Employee

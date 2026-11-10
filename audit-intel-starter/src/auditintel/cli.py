@@ -14,22 +14,54 @@ from __future__ import annotations
 
 import typer
 
+from auditintel.synthetic import generate as generate_population
+from auditintel.synthetic import generate_decisions as generate_decisions_impl
+
 app = typer.Typer(
     name="auditintel",
     help="Audit-grade, system-agnostic ITGC testing engine.",
     no_args_is_help=True,
 )
 
+generate_app = typer.Typer(
+    help="Generate synthetic population, control-total and answer-key data.",
+    invoke_without_command=True,
+)
+app.add_typer(generate_app, name="generate")
 
-@app.command()
-def generate(
+
+@generate_app.callback(invoke_without_command=True)
+def generate_population_cmd(
+    ctx: typer.Context,
+    seed: int | None = typer.Option(
+        None, "--seed", help="Random seed for the synthetic generator."
+    ),
+) -> None:
+    """Generate the P0/P1/P2 HRIS, directory and ERP population, control
+    totals and `expected_flags.json` (PLAN.md T1.4)."""
+    if ctx.invoked_subcommand is not None:
+        return  # --seed belongs to the subcommand (e.g. 'decisions') instead
+    if seed is None:
+        raise typer.BadParameter("--seed is required")
+    summary = generate_population(seed=seed)
+    typer.echo(f"Generated synthetic population for seed {seed} at {summary.output_dir}")
+    typer.echo(f"  hris: {summary.hris_counts}")
+    typer.echo(f"  directory: {summary.directory_counts}")
+    typer.echo(f"  erp: {summary.erp_counts}")
+    typer.echo(f"  expected flags: {summary.flag_count}")
+
+
+@generate_app.command("decisions")
+def generate_decisions_cmd(
     seed: int = typer.Option(..., "--seed", help="Random seed for the synthetic generator."),
 ) -> None:
-    """Generate synthetic population, control-total and fault-fixture data.
-
-    Not yet implemented: see PLAN.md T1.4.
-    """
-    raise NotImplementedError("auditintel generate: implemented in PLAN.md T1.4")
+    """Generate the P1 reviewer decision file and
+    `expected_review_exceptions.json` (PLAN.md T1.4)."""
+    summary = generate_decisions_impl(seed=seed)
+    typer.echo(
+        f"Generated {summary.decision_count} decisions for seed {seed} at {summary.output_dir}"
+    )
+    typer.echo(f"  expected review exceptions: {summary.exception_count}")
 
 
 @app.command()

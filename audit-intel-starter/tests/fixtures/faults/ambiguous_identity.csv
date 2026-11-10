@@ -1,0 +1,3 @@
+emp_id,emp_status,hire_dt,term_dt,rehire_dt,dept,prior_dept,mgr_emp_id,worker_type
+E5002,Active,2019-03-11,,,IT,,E1999,Employee
+E5002,Active,2021-07-02,,,Sales,,E1999,Employee

@@ -92,7 +92,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `03-common-data-model-and-reference-data.md` covers why a shared model makes the engine system-agnostic, and why registers and catalogs are IPE too.
 
 ### T1.4 Synthetic generator, answer key and fault fixtures
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.3
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.3
 - **Build:** `auditintel generate --seed <n>`, producing three periods: P0 (prior), P1 (current, under review) and P2 (follow-up, for remediation checks).
   - **Systems:**
     - HRIS: about 200 identities, including contractors, a leave of absence, a rehire and a same-day termination.
@@ -121,7 +121,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `04-synthetic-data-answer-keys-and-negative-tests.md` covers seeded randomness, why "must not flag" cases matter as much as hits, and boundary testing.
 
 ### T1.5 Connectors and strict mappings
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.4
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.4
 - **Build:**
   - A `Connector` base class with `pull(population) -> PullResult`. `PullResult` holds:
     - The records.

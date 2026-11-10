@@ -30,11 +30,16 @@ def test_cli_help_lists_all_five_commands() -> None:
 
 
 def test_stub_commands_raise_not_implemented() -> None:
-    """Each command is a stub that fails loudly rather than pretending to work.
+    """The not-yet-built commands fail loudly rather than pretending to work.
 
     Fail-closed per CLAUDE.md rule 6: an unbuilt command must error, not
     silently succeed, so no one mistakes scaffolding for evidence.
+    `generate` is excluded here -- it's real as of PLAN.md T1.4 and is
+    covered by `tests/test_synthetic_generator.py` instead.
     """
-    result = runner.invoke(app, ["generate", "--seed", "1"])
-    assert result.exit_code != 0
-    assert isinstance(result.exception, NotImplementedError)
+    for args in (["run", "x"], ["review", "prepare"], ["verify", "x"], ["package", "x"]):
+        result = runner.invoke(app, args)
+        assert result.exit_code != 0, f"{args} unexpectedly succeeded"
+        assert isinstance(
+            result.exception, NotImplementedError
+        ), f"{args} raised {result.exception!r}"

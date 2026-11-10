@@ -157,3 +157,114 @@ unit test.
 
 ---
 
+## 2026-11-10 - T1.4 Synthetic generator, answer key and fault fixtures - DONE
+
+**What changed:**
+- `src/auditintel/synthetic/plan.py`: the single source of truth --
+  `PlannedIdentity`/`PlannedAccount` dataclasses, every planted anomaly as
+  explicit data (R001: 6 identities, 5 flag/1 not; R002: 5 accounts, 3
+  flag/2 not; R003: 3 accounts, 2 flag/1 not; R004: 2 accounts, both flag;
+  R005: 4 accounts, all flag; plus 5 noise identities), the org structure
+  needed for the decision simulator (rubber-stamp manager with 45
+  reports, two team managers, self-review/wrong-reviewer/late/non-response
+  identities), and 180 filler identities (`filler_identities(seed)`,
+  cosmetic department/hire-date variation only).
+- `src/auditintel/synthetic/identity_timeline.py`: `resolve_identity_as_of`
+  and `department_as_of` -- derive what an HRIS extract would have shown
+  on a given snapshot date from one termination/rehire date pair, so P0/P1/P2
+  never need hand-authored, independently-driftable rows.
+- `src/auditintel/synthetic/generator.py`: builds HRIS/directory/ERP
+  accounts+roles for P0/P1/P2, control totals (exact reconciliation, no
+  injected fault), `expected_flags.json`, `expected_review_exceptions.json`,
+  and the P1 decision file (`build_decisions`); `generate()` and
+  `generate_decisions()` are the two public entry points.
+- `src/auditintel/synthetic/writer.py`: deterministic CSV/JSON writers
+  (stable sort, `\n` line endings, sorted JSON keys).
+- `src/auditintel/cli.py`: `generate` is now a Typer sub-app -- a callback
+  (`--seed`, population) plus a `decisions` subcommand, replacing the
+  stub. Fixed a Click/Typer gotcha where a required option on the parent
+  callback blocked dispatch to the subcommand (made it optional, enforced
+  manually only when no subcommand was invoked).
+- `tests/test_synthetic_generator.py`: same-seed byte-identical output
+  (full `data/synthetic/` tree SHA-256), different-seed variation that
+  still leaves the answer key untouched, exact flag/exception counts
+  against the spec's numbers, P2 remediation resolution (2 removed, 1
+  not), every email ending `@example.com` (decisions file + T1.3's
+  reference data), and a static guard that `generator.py` never reads the
+  system clock.
+- `tests/fixtures/faults/`: `unmapped_status.csv`, `ambiguous_identity.csv`,
+  `control_total_mismatch/` (extract + mismatched control total),
+  `stale_register.csv`/`.meta.yaml`, `malformed_date.csv`.
+  `tests/test_fault_fixtures.py` checks each contains its named poison
+  value (not yet "fails closed" -- that needs T1.5/T1.7).
+- `tests/test_smoke.py`: `generate` is real now, dropped from the
+  stub-command check; `run`/`review`/`verify`/`package` still covered.
+- `data/synthetic/README.md`: full documentation of every planted case,
+  by rule and by review exception.
+- `docs/learning/04-synthetic-data-answer-keys-and-negative-tests.md`,
+  `docs/learning/00-index.md` updated.
+- `PLAN.md`: T1.4 status TODO -> DONE, Attempts 0 -> 1.
+
+**Verified counts (seed-independent, any seed):** flags = 16 (R001:5,
+R002:3, R003:2, R004:2, R005:4); review exceptions = 9 (self_review:1,
+late:2, non_response:3, rubber_stamp:1, unremediated_revoke:1,
+wrong_reviewer:1). Population sizes land in the "about" ranges PLAN.md
+specifies: HRIS ~201, directory ~217, ERP ~78-79.
+
+**Tests:** `pytest -q` - 37 passed (23 prior + 9 synthetic-generator + 5
+fault-fixture). `ruff check .` - all checks passed. Manually verified
+`auditintel generate --seed 42` and `auditintel generate decisions --seed 42`
+via the installed console script.
+
+**Next:** T1.5 Connectors and strict mappings.
+
+---
+
+## 2026-11-10 - T1.5 Connectors and strict mappings - DONE
+
+**What changed:**
+- `src/auditintel/connectors/base.py`: `Connector` ABC
+  (`pull(request) -> PullResult`), `PullRequest`, `PullResult`,
+  `SourceDescriptor` (system, connector type, file path, source SHA-256,
+  configured scoping filters -- recorded for provenance only; applying
+  filters and logging exclusions stays T1.7's job).
+- `src/auditintel/connectors/mapping.py`: `Mapping` (pydantic: system,
+  target identity/account/entitlement, column map, `id_fields`,
+  `synonyms`), `load_mapping`, `apply_mapping` (fails closed with
+  `MappingError` naming the file/row/field/value on any unmapped synonym,
+  missing column, or non-ISO-8601 date), `build_coverage_report`
+  (deterministic, lenient -- marks truly unmapped values instead of
+  raising, for diagnosis).
+- `src/auditintel/connectors/csv_connector.py`: `CsvConnector`, the first
+  `Connector` implementation.
+- `config/mappings/{hris,directory,erp}.yaml`: column maps, synonym
+  tables (HRIS: Active/Terminated/LOA incl. the ACTIVE case-synonym;
+  directory: Enabled/Disabled; ERP: A/I/L) and `id_fields` for all three
+  synthetic systems.
+- `src/auditintel/model/entitlement.py`: `privileged` now defaults to
+  `False` -- a raw source export never carries this flag; it comes from
+  cross-referencing the privileged-entitlement catalog (reference data,
+  T1.3), a later engine step, not something a connector can know.
+- `tests/test_connectors.py`: all three systems load into the right
+  common-model type with the right counts; the status-synonym and
+  id-normalization noise cases (PLAN.md T1.4) resolve correctly; a brand
+  new `contractor_portal` system loads with only an inline mapping file,
+  no code change; the unmapped-status and malformed-date fault fixtures
+  fail closed with `MappingError`; the coverage report is deterministic
+  and separately marks a truly unmapped value without raising; an
+  `entitlement`-target mapping also dispatches correctly.
+
+**Tests:** `pytest -q` - 48 passed (37 prior + 11 new). `ruff check .` -
+all checks passed. Manually verified strict-mode failure messages for
+both fault fixtures via the installed package.
+
+**Scope note:** ERP's roles/entitlements export (`erp/*_roles.csv`) is
+not yet wired to a population or connector call -- T1.5's own "Done when"
+only requires identity/account loading for the three systems. Entitlement
+target dispatch is proven to work (test above) but deferred to T1.7/T1.8
+when rule logic actually needs entitlement data.
+
+**Next:** T1.6 Snapshots, manifest, run log and code identity.
+
+---
+
