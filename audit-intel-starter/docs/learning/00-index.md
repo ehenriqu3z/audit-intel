@@ -6,3 +6,4 @@ external auditor would ask, and whether we've answered it yet.
 | # | Doc | Task | Covers |
 | --- | --- | --- | --- |
 | 01 | [01-project-structure.md](01-project-structure.md) | T1.1 | Packages, editable installs, lock files, why a pinned environment matters for re-performance |
+| 02 | [02-sox-itgc-and-ipe-primer.md](02-sox-itgc-and-ipe-primer.md) | T1.2 | ICFR, ITGCs vs. application controls, IPE completeness/accuracy, review precision, why the tool itself is in scope |

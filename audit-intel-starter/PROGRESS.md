@@ -47,3 +47,51 @@ describes. Recorded under "Assumptions made" in `HUMAN_TASKS.md`.
 
 ---
 
+## 2026-11-10 - T1.2 Audit design documents (audit-first) - DONE
+
+**What changed:**
+- `docs/audit/control-narrative.md`: the synthetic control UAR-Q -
+  objective, control owner, in-scope systems and authoritative source
+  (HRIS), review population (full population, flags as prioritization
+  only), reviewer assignment (manager / application owner, self-review
+  escalation), investigation criteria, review window / remediation SLA /
+  non-response escalation, evidence retained.
+- `docs/audit/risk-control-matrix.md`: 17 risks (R01-R17) to the tool
+  itself, each with a mitigating design feature and mapped attribute
+  ID(s), covering extraction, mapping, identity matching, rule logic,
+  reference data, reviewer appropriateness, review completeness and
+  rubber-stamping, remediation, change management, tamper evidence,
+  reproducibility, timing/as-of drift, and AI-reliance risk.
+- `docs/audit/attribute-matrix.md`: 17 control attributes (A01-A17), each
+  with an evidence artifact, producing component, planned test reference,
+  and status (`planned`).
+- `docs/audit/test-program.md`: walkthrough, design assessment, IPE
+  completeness/accuracy testing, re-performance testing, ITGC testing
+  (change management, logical access, operations), and sample sizes
+  (100% examination, since Phase 1's synthetic population and answer key
+  are fully known).
+- `docs/audit/limitations.md`: 9 items Phase 1 does not yet cover
+  (enforced logical access, object-lock storage, real APIs, SoD
+  enforcement, independent assurance, retention policy, credentials,
+  the AI review layer, statistical sampling), each tied to the later
+  phase expected to address it.
+- `tests/test_audit_docs.py`: confirms every doc has its required
+  sections, every RCM row is well-formed and maps to at least one
+  *defined* attribute (not just non-empty - a reference to an undefined
+  attribute ID fails the test), and every attribute row has a non-empty
+  test reference.
+- `docs/learning/02-sox-itgc-and-ipe-primer.md`, `docs/learning/00-index.md`
+  updated.
+- `PLAN.md`: T1.2 status TODO -> DONE, Attempts 0 -> 1.
+
+**Tests:** `pytest -q` - 8 passed (3 smoke + 5 new in
+`test_audit_docs.py`). `ruff check .` - all checks passed.
+
+**Reminder for Eddie:** `HUMAN_TASKS.md` already asks you to read
+`control-narrative.md`, `risk-control-matrix.md` and `test-program.md`
+now, before T1.3 continues - these set the bar for everything after them.
+
+**Next:** T1.3 Common data model, config and reference-data schemas.
+
+---
+

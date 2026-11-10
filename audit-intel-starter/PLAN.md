@@ -48,7 +48,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `01-project-structure.md` covers packages, editable installs, lock files, and why a pinned environment matters for re-performance.
 
 ### T1.2 Audit design documents (audit-first)
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.1
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.1
 - **Build these in `docs/audit/`:**
   - `control-narrative.md`: the synthetic control UAR-Q.
     - Control objective; frequency (quarterly); control owner role.
