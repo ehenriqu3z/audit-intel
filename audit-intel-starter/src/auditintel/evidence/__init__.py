@@ -12,8 +12,11 @@ from auditintel.evidence.code_identity import (
 )
 from auditintel.evidence.manifest import (
     CodeIdentityRecord,
+    FlagsEvidence,
     Manifest,
     ReferenceDataHashes,
+    ReviewIngestionEvidence,
+    ReviewPopulationEvidence,
     SourceEvidence,
     generate_manifest_schema,
     manifest_schema_path,
@@ -25,8 +28,11 @@ from auditintel.evidence.snapshot import SnapshotResult, write_snapshot
 __all__ = [
     "CodeIdentity",
     "CodeIdentityRecord",
+    "FlagsEvidence",
     "Manifest",
     "ReferenceDataHashes",
+    "ReviewIngestionEvidence",
+    "ReviewPopulationEvidence",
     "RunContext",
     "RunLog",
     "SnapshotResult",

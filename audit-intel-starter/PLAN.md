@@ -160,7 +160,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `06-evidence-hashes-manifests-and-code-identity.md` covers what a hash proves and what it does not, why development and production runs must be distinguishable, and how this supports change-management testing.
 
 ### T1.7 Normalize, match, reconcile and exclusions
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.6
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.6
 - **Build:**
   - Apply scoping filters and write `exclusions.csv`, one row per excluded record with the filter and its rationale.
   - Normalize into the common model.
@@ -175,7 +175,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `07-completeness-reconciliation-and-exclusions.md` covers why reconciling a pull to itself is circular, why independent control totals matter, and how exclusions answer "was the population scoped correctly?"
 
 ### T1.8 Rule pack v1 with specifications
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.7
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.7
 - **Build:**
   - `docs/audit/rule-specifications.md`. For each rule: objective, risk addressed, logic in plain language, parameters, boundary behavior, data fields used, and known limitations.
   - A rule registry and `uar_core` v1.0.0 with rules R001 to R005, each a pure function that implements its spec exactly.
@@ -188,7 +188,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `08-rules-specs-and-traceability.md` covers spec-to-code-to-test traceability, versioning, and why stored inputs answer the accuracy assertion.
 
 ### T1.9 Review population and reviewer assignment
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.8
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.8
 - **Build:**
   - `auditintel review prepare` builds the full review population: every in-scope account and entitlement, with any flags attached as priority.
   - Assign reviewers from the HRIS manager or the application-owner map.
@@ -203,7 +203,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `09-review-population-and-reviewer-appropriateness.md` covers why reviewing only flagged items fails the precision test, and the independence and self-review requirements.
 
 ### T1.10 Decision ingestion, coverage, timeliness and remediation
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.9
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.9
 - **Build:**
   - `auditintel review ingest` validates decisions:
     - The schema covers reviewer identity, decision (`retain` / `revoke` / `modify`), timestamp and comment.

@@ -1,9 +1,10 @@
-"""Sanity checks over the fault-injection fixtures (PLAN.md T1.4).
+"""Sanity checks over the fault-injection fixtures (PLAN.md T1.4, T1.7).
 
 These only prove the fixtures exist and contain the poison value each is
-named for. Proving the engine actually *fails closed* on them needs the
-connector (T1.5) and reconciliation (T1.7) components these fixtures are
-written against -- see docs/audit/test-program.md steps 9, 10 and 18.
+named for. The actual "fails closed" proof lives next to the component
+each fixture targets: `tests/test_matching.py` (ambiguous identity) and
+`tests/test_reconcile.py` (control-total mismatch, dropped row) -- see
+also docs/audit/test-program.md steps 9, 10 and 18.
 """
 
 from __future__ import annotations
@@ -56,3 +57,12 @@ def test_malformed_date_fixture_is_not_iso_8601() -> None:
     rows = _read_csv(FAULTS_DIR / "malformed_date.csv")
     iso_date = re.compile(r"^\d{4}-\d{2}-\d{2}$")
     assert not iso_date.match(rows[0]["hire_dt"])
+
+
+def test_dropped_row_fixture_has_the_expected_row_count() -> None:
+    """5 rows, matched by test_reconcile.py's simulated snapshot of 4 --
+    the fixture itself is just a normal, valid raw extract; "dropping" one
+    row is simulated in the reconciliation test, not baked into this file.
+    """
+    rows = _read_csv(FAULTS_DIR / "dropped_row" / "raw.csv")
+    assert len(rows) == 5

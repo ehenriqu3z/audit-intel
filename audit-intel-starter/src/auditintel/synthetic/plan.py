@@ -23,6 +23,13 @@ DORMANT_DAYS = 90
 DEPARTMENTS = ["Finance", "IT", "Sales", "Operations", "Engineering", "Legal", "HR"]
 ERP_FILLER_ROLES = ["AP_CLERK", "PO_APPROVER", "INVENTORY_CLERK", "VENDOR_MGMT_VIEWER"]
 
+PRIVILEGED_ENTITLEMENTS = frozenset({"SYSTEM_ADMIN", "FINANCE_APPROVER", "Domain Admins"})
+"""Must mirror config/reference/privileged_entitlement_catalog.csv -- used
+by the decision simulator (generator.py) to route privileged accounts to
+the application owner, the same way the real engine does (PLAN.md T1.9),
+so the P1 decision file's reviewer assignments agree with reality rather
+than only approximating it."""
+
 FILLER_IDENTITY_COUNT = 180
 """E1000 .. E1179. Chosen so FILLER_IDENTITY_COUNT + len(special identities,
 20) == 200, matching PLAN.md's 'about 200 HRIS identities'."""

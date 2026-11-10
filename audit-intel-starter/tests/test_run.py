@@ -167,3 +167,111 @@ def test_two_fresh_runs_from_identical_inputs_have_identical_source_hashes(tmp_p
     assert first.reference_data_sha256 == second.reference_data_sha256
     assert first.code_identity.src_sha256 == second.code_identity.src_sha256
     assert [s.snapshot_sha256 for s in first.sources] == [s.snapshot_sha256 for s in second.sources]
+
+
+def test_manifest_without_flags_has_a_null_flags_field(tmp_path: Path) -> None:
+    """A run that never calls add_flags (e.g. T1.6-era extraction-only
+    runs) still produces a valid manifest -- flags is optional."""
+    ctx = _start_run(tmp_path)
+    manifest = ctx.finalize(status="PASSED")
+    assert manifest.flags is None
+    _validate_manifest(ctx.run_dir / "manifest.json")
+
+
+def test_add_flags_records_hashes_in_a_schema_valid_manifest(tmp_path: Path) -> None:
+    from auditintel.connectors import CsvConnector, PullRequest, load_mapping
+    from auditintel.rules import (
+        ERP_ROLES_MAPPING_PATH,
+        RULE_PACK_NAME,
+        RULE_PACK_VERSION,
+        evaluate_control,
+    )
+
+    data_dir = tmp_path / "data"
+    generate(seed=42, output_dir=data_dir)
+    config = load_control_config(CONFIG_PATH)
+    flags = evaluate_control(config, REPO_ROOT, data_dir)
+    assert len(flags) == 16
+
+    roles_mapping = load_mapping(REPO_ROOT / ERP_ROLES_MAPPING_PATH)
+    p0_entitlements = list(
+        CsvConnector()
+        .pull(PullRequest(system="erp", file_path=data_dir / "erp" / "p0_roles.csv", mapping=roles_mapping))
+        .records
+    )
+    p1_entitlements = list(
+        CsvConnector()
+        .pull(PullRequest(system="erp", file_path=data_dir / "erp" / "p1_roles.csv", mapping=roles_mapping))
+        .records
+    )
+
+    ctx = _start_run(tmp_path)
+    ctx.add_flags(
+        flags=flags,
+        rule_pack=RULE_PACK_NAME,
+        rule_pack_version=RULE_PACK_VERSION,
+        erp_entitlements_p0=p0_entitlements,
+        erp_entitlements_p1=p1_entitlements,
+    )
+    manifest = ctx.finalize(status="PASSED")
+
+    assert manifest.flags is not None
+    assert manifest.flags.flag_count == 16
+    assert manifest.flags.rule_pack == "uar_core"
+    assert len(manifest.flags.flags_csv_sha256) == 64
+    assert len(manifest.flags.flags_parquet_sha256) == 64
+    assert (ctx.run_dir / "flags.csv").exists()
+    assert (ctx.run_dir / "flags.parquet").exists()
+    _validate_manifest(ctx.run_dir / "manifest.json")
+
+
+def test_add_review_population_records_hash_in_a_schema_valid_manifest(tmp_path: Path) -> None:
+    from auditintel.review import build_review_population_for_control
+
+    data_dir = tmp_path / "data"
+    generate(seed=42, output_dir=data_dir)
+    config = load_control_config(CONFIG_PATH)
+    items = build_review_population_for_control(config, REPO_ROOT, data_dir)
+    assert len(items) == 296
+
+    ctx = _start_run(tmp_path)
+    ctx.add_review_population(items=items)
+    manifest = ctx.finalize(status="PASSED")
+
+    assert manifest.review_population is not None
+    assert manifest.review_population.item_count == 296
+    assert len(manifest.review_population.review_population_csv_sha256) == 64
+    assert (ctx.run_dir / "review_population.csv").exists()
+    _validate_manifest(ctx.run_dir / "manifest.json")
+
+
+def test_add_review_ingestion_records_hashes_in_a_schema_valid_manifest(tmp_path: Path) -> None:
+    from auditintel.synthetic import generate_decisions
+
+    data_dir = tmp_path / "data"
+    generate(seed=42, output_dir=data_dir)
+    generate_decisions(seed=42, output_dir=data_dir)
+    config = load_control_config(CONFIG_PATH)
+
+    from auditintel.review import ingest_decisions_for_control
+
+    items, coverage, exceptions, remediation = ingest_decisions_for_control(
+        config, REPO_ROOT, data_dir
+    )
+    assert len(exceptions) == 9
+
+    ctx = _start_run(tmp_path)
+    ctx.add_review_ingestion(coverage=coverage, exceptions=exceptions, remediation=remediation)
+    manifest = ctx.finalize(status="PASSED")
+
+    assert manifest.review_ingestion is not None
+    assert manifest.review_ingestion.coverage_count == 296
+    assert manifest.review_ingestion.exception_count == 9
+    assert manifest.review_ingestion.remediation_count == 3
+    assert len(manifest.review_ingestion.review_coverage_csv_sha256) == 64
+    assert len(manifest.review_ingestion.review_exceptions_csv_sha256) == 64
+    assert len(manifest.review_ingestion.remediation_csv_sha256) == 64
+    assert (ctx.run_dir / "review_coverage.csv").exists()
+    assert (ctx.run_dir / "review_exceptions.csv").exists()
+    assert (ctx.run_dir / "remediation.csv").exists()
+    _validate_manifest(ctx.run_dir / "manifest.json")

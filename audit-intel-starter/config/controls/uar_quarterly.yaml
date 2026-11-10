@@ -50,9 +50,9 @@ populations:
   - system: erp
     connector: csv
     mapping: config/mappings/erp.yaml
-    current_path: data/synthetic/erp/p1.csv
-    prior_path: data/synthetic/erp/p0.csv
-    follow_up_path: data/synthetic/erp/p2.csv
+    current_path: data/synthetic/erp/p1_accounts.csv
+    prior_path: data/synthetic/erp/p0_accounts.csv
+    follow_up_path: data/synthetic/erp/p2_accounts.csv
     control_total_path: data/synthetic/erp/control_totals.json
     scoping_filters: []
 
@@ -66,3 +66,7 @@ reference_data:
   privileged_catalog: config/reference/privileged_entitlement_catalog.csv
   department_entitlement_map: config/reference/department_entitlement_map.csv
   application_owner_map: config/reference/application_owner_map.csv
+
+review_thresholds:
+  rubber_stamp_min_items: 40
+  rubber_stamp_max_median_seconds: 5

@@ -31,6 +31,51 @@
       "title": "CodeIdentityRecord",
       "type": "object"
     },
+    "FlagsEvidence": {
+      "additionalProperties": false,
+      "description": "Hashes of the rule pack's output (PLAN.md T1.8) -- None until a run\nhas actually evaluated rules; a run that only extracts and snapshots\nhas no flags yet.",
+      "properties": {
+        "erp_entitlements_p0_sha256": {
+          "title": "Erp Entitlements P0 Sha256",
+          "type": "string"
+        },
+        "erp_entitlements_p1_sha256": {
+          "title": "Erp Entitlements P1 Sha256",
+          "type": "string"
+        },
+        "flag_count": {
+          "title": "Flag Count",
+          "type": "integer"
+        },
+        "flags_csv_sha256": {
+          "title": "Flags Csv Sha256",
+          "type": "string"
+        },
+        "flags_parquet_sha256": {
+          "title": "Flags Parquet Sha256",
+          "type": "string"
+        },
+        "rule_pack": {
+          "title": "Rule Pack",
+          "type": "string"
+        },
+        "rule_pack_version": {
+          "title": "Rule Pack Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_pack",
+        "rule_pack_version",
+        "flag_count",
+        "flags_csv_sha256",
+        "flags_parquet_sha256",
+        "erp_entitlements_p0_sha256",
+        "erp_entitlements_p1_sha256"
+      ],
+      "title": "FlagsEvidence",
+      "type": "object"
+    },
     "ReferenceDataHashes": {
       "additionalProperties": false,
       "properties": {
@@ -48,6 +93,66 @@
         "metadata_sha256"
       ],
       "title": "ReferenceDataHashes",
+      "type": "object"
+    },
+    "ReviewIngestionEvidence": {
+      "additionalProperties": false,
+      "description": "Hashes of decision ingestion's output (PLAN.md T1.10) -- coverage,\nexceptions and remediation. None until a run has ingested decisions.",
+      "properties": {
+        "coverage_count": {
+          "title": "Coverage Count",
+          "type": "integer"
+        },
+        "exception_count": {
+          "title": "Exception Count",
+          "type": "integer"
+        },
+        "remediation_count": {
+          "title": "Remediation Count",
+          "type": "integer"
+        },
+        "remediation_csv_sha256": {
+          "title": "Remediation Csv Sha256",
+          "type": "string"
+        },
+        "review_coverage_csv_sha256": {
+          "title": "Review Coverage Csv Sha256",
+          "type": "string"
+        },
+        "review_exceptions_csv_sha256": {
+          "title": "Review Exceptions Csv Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "coverage_count",
+        "exception_count",
+        "remediation_count",
+        "review_coverage_csv_sha256",
+        "review_exceptions_csv_sha256",
+        "remediation_csv_sha256"
+      ],
+      "title": "ReviewIngestionEvidence",
+      "type": "object"
+    },
+    "ReviewPopulationEvidence": {
+      "additionalProperties": false,
+      "description": "Hash of the review population (PLAN.md T1.9) -- None until a run\nhas built one.",
+      "properties": {
+        "item_count": {
+          "title": "Item Count",
+          "type": "integer"
+        },
+        "review_population_csv_sha256": {
+          "title": "Review Population Csv Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_count",
+        "review_population_csv_sha256"
+      ],
+      "title": "ReviewPopulationEvidence",
       "type": "object"
     },
     "SourceEvidence": {
@@ -138,6 +243,17 @@
       "default": null,
       "title": "Failure Reason"
     },
+    "flags": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FlagsEvidence"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "mapping_sha256": {
       "additionalProperties": {
         "type": "string"
@@ -159,6 +275,28 @@
     "requirements_lock_sha256": {
       "title": "Requirements Lock Sha256",
       "type": "string"
+    },
+    "review_ingestion": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReviewIngestionEvidence"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "review_population": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReviewPopulationEvidence"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "run_classification": {
       "enum": [

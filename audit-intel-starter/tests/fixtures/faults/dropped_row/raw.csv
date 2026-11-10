@@ -1,0 +1,6 @@
+emp_id,emp_status,hire_dt,term_dt,rehire_dt,dept,prior_dept,mgr_emp_id,worker_type
+E6001,Active,2019-01-06,,,Finance,,E1999,Employee
+E6002,Active,2020-02-10,,,IT,,E1999,Employee
+E6003,Active,2018-03-15,,,Sales,,E1999,Employee
+E6004,Active,2021-04-20,,,Operations,,E1999,Employee
+E6005,Active,2017-05-25,,,Legal,,E1999,Employee

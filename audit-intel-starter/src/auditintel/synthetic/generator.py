@@ -17,9 +17,9 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from auditintel.io_utils import write_csv, write_json
 from auditintel.synthetic import plan
 from auditintel.synthetic.identity_timeline import department_as_of, resolve_identity_as_of
-from auditintel.synthetic.writer import write_csv, write_json
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "synthetic"
@@ -238,6 +238,23 @@ def build_erp_accounts(seed: int) -> dict[str, list[dict]]:
     return periods
 
 
+def _entitlements_for_period(account: plan.PlannedAccount, period: str) -> tuple[str, ...]:
+    """The account's entitlements for one period, falling back to its
+    stable, deterministic filler role if none were explicitly planted."""
+    roles = account.entitlements_by_period.get(period)
+    if roles is None:
+        pool_size = len(plan.ERP_FILLER_ROLES)
+        roles = (plan.ERP_FILLER_ROLES[_stable_int(account.account_id, pool_size)],)
+    return roles
+
+
+def _is_privileged_account(account: plan.PlannedAccount, period: str = "p1") -> bool:
+    return any(
+        entitlement in plan.PRIVILEGED_ENTITLEMENTS
+        for entitlement in _entitlements_for_period(account, period)
+    )
+
+
 def build_erp_roles(seed: int) -> dict[str, list[dict]]:
     accounts = all_erp_accounts(seed)
     periods: dict[str, list[dict]] = {}
@@ -246,11 +263,7 @@ def build_erp_roles(seed: int) -> dict[str, list[dict]]:
         for account in accounts:
             if period not in account.periods:
                 continue
-            roles = account.entitlements_by_period.get(period)
-            if roles is None:
-                pool_size = len(plan.ERP_FILLER_ROLES)
-                roles = (plan.ERP_FILLER_ROLES[_stable_int(account.account_id, pool_size)],)
-            for role in roles:
+            for role in _entitlements_for_period(account, period):
                 rows.append({"erp_user_id": account.account_id, "role_code": role})
         periods[period] = rows
     return periods
@@ -287,11 +300,20 @@ def build_expected_flags() -> list[dict]:
 
 
 def assigned_reviewer_for(
-    account: plan.PlannedAccount, by_id: dict[str, plan.PlannedIdentity]
+    account: plan.PlannedAccount, by_id_normalized: dict[str, plan.PlannedIdentity]
 ) -> str:
+    """Mirrors the real reviewer-assignment rule (PLAN.md T1.9): the
+    application owner for service accounts and privileged ERP
+    entitlements, otherwise the account holder's manager. Looks up
+    `identity_key` normalized the same way the real connector mapping
+    normalizes it (PLAN.md T1.5), so planted ID-noise accounts (case,
+    whitespace) resolve to the same assignment a real run would compute.
+    """
     if account.account_type == "service":
         return APP_OWNER_EMAIL[account.system]
-    identity = by_id.get(account.identity_key)
+    if account.system == "erp" and _is_privileged_account(account):
+        return APP_OWNER_EMAIL[account.system]
+    identity = by_id_normalized.get(account.identity_key.strip().lower())
     if identity is None or identity.manager is None:
         return APP_OWNER_EMAIL[account.system]
     return identity.manager
@@ -316,19 +338,34 @@ def _late_timestamp(days_late: int) -> str:
     return f"{decision_date.isoformat()}T10:00:00"
 
 
-def build_decisions(seed: int) -> list[dict]:
-    by_id = identities_by_id(seed)
+def _p1_accounts(seed: int) -> list[plan.PlannedAccount]:
     directory_accounts = all_directory_accounts(seed)
     erp_accounts = all_erp_accounts(seed)
-    p1_accounts = [a for a in directory_accounts if "p1" in a.periods] + [
+    return [a for a in directory_accounts if "p1" in a.periods] + [
         a for a in erp_accounts if "p1" in a.periods
     ]
 
+
+def rubber_stamp_accounts_for(seed: int) -> list[plan.PlannedAccount]:
+    """Every account (directory and ERP both) held by one of the 45
+    identities who report to `RUBBER_STAMP_MANAGER` -- deliberately not
+    scoped to one system, since the rubber-stamp *behavior* this plants
+    is "this manager approves everything assigned to them in seconds,"
+    which is just as real across both of an identity's accounts as one.
+    """
     rubber_stamp_identities = {f"E1{i:03d}" for i in range(1, plan.RUBBER_STAMP_REPORT_COUNT + 1)}
-    rubber_stamp_accounts = sorted(
-        (a for a in p1_accounts if a.identity_key in rubber_stamp_identities),
+    return sorted(
+        (a for a in _p1_accounts(seed) if a.identity_key in rubber_stamp_identities),
         key=lambda a: a.account_id,
     )
+
+
+def build_decisions(seed: int) -> list[dict]:
+    by_id_normalized = {
+        identity_id.lower(): identity for identity_id, identity in identities_by_id(seed).items()
+    }
+    p1_accounts = _p1_accounts(seed)
+    rubber_stamp_accounts = rubber_stamp_accounts_for(seed)
     rubber_stamp_ids = {a.account_id for a in rubber_stamp_accounts}
     non_response_ids = {f"DIR-{plan.identity_num(i)}" for i in plan.NON_RESPONSE_IDENTITIES}
 
@@ -353,7 +390,7 @@ def build_decisions(seed: int) -> list[dict]:
         if account.account_id in rubber_stamp_ids or account.account_id in non_response_ids:
             continue
 
-        assigned = assigned_reviewer_for(account, by_id)
+        assigned = assigned_reviewer_for(account, by_id_normalized)
         deciding = assigned
         decision = "retain"
         timestamp = _window_timestamp(account.account_id)
@@ -362,12 +399,18 @@ def build_decisions(seed: int) -> list[dict]:
         if account.account_id in REVOKE_ACCOUNT_IDS:
             decision = "revoke"
             comment = "terminated identity; access no longer appropriate"
-        if account.identity_key == plan.SELF_REVIEW_IDENTITY:
+
+        # Each of these exceptions is planted on exactly one account (its
+        # directory account) -- several of these identities also hold an
+        # ERP account (PLAN.md T1.10 found this the hard way: without the
+        # `system == "directory"` guard, an identity with both an account
+        # here and in ERP would double every one of these exceptions).
+        if account.system == "directory" and account.identity_key == plan.SELF_REVIEW_IDENTITY:
             assigned = account.identity_key
             deciding = account.identity_key
-        if account.identity_key == plan.WRONG_REVIEWER_IDENTITY:
+        if account.system == "directory" and account.identity_key == plan.WRONG_REVIEWER_IDENTITY:
             deciding = plan.WRONG_REVIEWER_DECIDER
-        if account.identity_key in plan.LATE_IDENTITIES:
+        if account.system == "directory" and account.identity_key in plan.LATE_IDENTITIES:
             days_late = 2 if account.identity_key == plan.LATE_IDENTITIES[0] else 3
             timestamp = _late_timestamp(days_late)
 
@@ -417,7 +460,7 @@ def build_expected_review_exceptions(seed: int) -> list[dict]:
         {
             "exception_type": "rubber_stamp",
             "reviewer_id": plan.RUBBER_STAMP_MANAGER,
-            "item_count": plan.RUBBER_STAMP_REPORT_COUNT,
+            "item_count": len(rubber_stamp_accounts_for(seed)),
             "seconds_between_decisions": 3,
         }
     )

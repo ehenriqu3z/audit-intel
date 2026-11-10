@@ -34,12 +34,21 @@ def test_stub_commands_raise_not_implemented() -> None:
 
     Fail-closed per CLAUDE.md rule 6: an unbuilt command must error, not
     silently succeed, so no one mistakes scaffolding for evidence.
-    `generate` is excluded here -- it's real as of PLAN.md T1.4 and is
-    covered by `tests/test_synthetic_generator.py` instead.
+    `generate` and `run` are excluded here -- both are real now (PLAN.md
+    T1.4 and the CLI-wiring that landed alongside T1.10/T1.11) and are
+    covered by `tests/test_synthetic_generator.py` and
+    `tests/test_run_control.py` instead.
     """
-    for args in (["run", "x"], ["review", "prepare"], ["verify", "x"], ["package", "x"]):
+    for args in (["review", "prepare"], ["verify", "x"], ["package", "x"]):
         result = runner.invoke(app, args)
         assert result.exit_code != 0, f"{args} unexpectedly succeeded"
         assert isinstance(
             result.exception, NotImplementedError
         ), f"{args} raised {result.exception!r}"
+
+
+def test_run_command_fails_closed_on_a_bad_control_path() -> None:
+    """A nonexistent control config must exit non-zero, not succeed
+    silently or crash with an unhandled traceback."""
+    result = runner.invoke(app, ["run", "config/controls/does-not-exist.yaml"])
+    assert result.exit_code != 0

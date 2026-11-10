@@ -1,0 +1,11 @@
+# Maps the raw ERP roles/entitlements export (erp/*_roles.csv, columns
+# erp_user_id/role_code) into the common model's Entitlement. `privileged`
+# is intentionally not mapped here -- it is determined by cross-referencing
+# config/reference/privileged_entitlement_catalog.csv (PLAN.md T1.8), not
+# read off the source system (see Entitlement.privileged's docstring).
+system: erp
+target: entitlement
+
+columns:
+  account_id: erp_user_id
+  entitlement: role_code

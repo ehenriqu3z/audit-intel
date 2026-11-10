@@ -108,7 +108,8 @@ def test_expected_review_exceptions_counts_match_spec(tmp_path: Path) -> None:
         "wrong_reviewer": 1,
     }
     rubber_stamp = next(e for e in exceptions if e["exception_type"] == "rubber_stamp")
-    assert rubber_stamp["item_count"] == 45
+    # 45 identities x both a directory and an ERP account each = 90 decisions.
+    assert rubber_stamp["item_count"] == 90
     assert rubber_stamp["seconds_between_decisions"] < 5
 
 

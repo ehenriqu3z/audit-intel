@@ -1,10 +1,10 @@
-"""Deterministic file writers shared by the synthetic generator.
+"""Deterministic CSV/JSON writers shared across the engine, evidence and
+synthetic-generator modules.
 
-Byte-for-byte reproducibility (PLAN.md T1.4: 'the same seed produces
-byte-identical outputs') depends on: a fixed column order, rows sorted by
-a stable key rather than written in whatever order they were built, `\n`
-line endings regardless of platform, and no wall-clock timestamp ever
-entering a generated file.
+Byte-for-byte reproducibility depends on: a fixed column order, rows
+sorted by a stable key rather than written in whatever order they were
+built, `\\n` line endings regardless of platform, and no wall-clock
+timestamp ever entering a generated file (CLAUDE.md rule 4).
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ def write_json(path: Path, data: Any) -> None:
     """Write JSON with sorted keys and a trailing newline, no timestamps."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="\n") as handle:
-        json.dump(data, handle, indent=2, sort_keys=True)
+        json.dump(data, handle, indent=2, sort_keys=True, default=str)
         handle.write("\n")
 
 

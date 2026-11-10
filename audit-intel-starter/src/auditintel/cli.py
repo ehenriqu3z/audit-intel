@@ -12,10 +12,15 @@ they stay independently testable and re-performable.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
 
+from auditintel.engine.run_control import run_control
 from auditintel.synthetic import generate as generate_population
 from auditintel.synthetic import generate_decisions as generate_decisions_impl
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 app = typer.Typer(
     name="auditintel",
@@ -72,9 +77,19 @@ def run(
 ) -> None:
     """Run the deterministic engine for one control config and write evidence.
 
-    Not yet implemented: see PLAN.md T1.6-T1.8.
+    Pulls every population, matches, reconciles, evaluates the rule pack,
+    builds the review population, and ingests decisions if a decision
+    file is present under `data/synthetic/`. Exits non-zero on failure;
+    the run's evidence (including a FAILED manifest) is always kept.
     """
-    raise NotImplementedError("auditintel run: implemented in PLAN.md T1.6-T1.8")
+    try:
+        manifest = run_control(
+            config_path=Path(control), repo_root=REPO_ROOT, runs_dir=REPO_ROOT / "runs"
+        )
+    except Exception as exc:  # noqa: BLE001 - deliberately broad: fail closed, never swallow
+        typer.echo(f"Run FAILED: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Run {manifest.run_id}: PASSED")
 
 
 @app.command()

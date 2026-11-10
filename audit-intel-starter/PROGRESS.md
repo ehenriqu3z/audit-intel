@@ -328,3 +328,268 @@ T1.7/T1.8.
 
 ---
 
+## 2026-11-10 - T1.7 Normalize, match, reconcile and exclusions - DONE
+
+**What changed:**
+- `src/auditintel/io_utils.py`: deterministic `write_csv`/`write_json`,
+  relocated out of `synthetic/writer.py` (deleted) so `engine/` doesn't
+  depend on the test-data-generation module to write its own CSVs.
+  `synthetic/generator.py` updated to import from the new location.
+- `src/auditintel/engine/scoping.py`: `apply_scoping_filters` (splits
+  normalized records into in-scope/excluded per a control's
+  `ScopingFilter`s, applying `in`/`not_in`; an unsupported operator fails
+  closed), `write_exclusions_csv`.
+- `src/auditintel/engine/matching.py`: `build_identity_index`,
+  `ensure_no_duplicate_identities` (fails closed on a duplicate key in
+  the authoritative HRIS source itself, before any account matching),
+  `match_accounts` (matched/unmatched/ambiguous, never raises --
+  always produces a full report), `ensure_no_ambiguous_matches` (a second,
+  independent guard), `write_match_report_csv`.
+- `src/auditintel/engine/reconcile.py`: `reconcile` (the four hops --
+  control total vs. raw count, raw count vs. snapshot rows, snapshot rows
+  vs. in-scope + excluded, in-scope vs. normalized), `ensure_reconciled`
+  (fails closed naming the first failing hop), `write_reconciliation_csv`.
+- `tests/fixtures/faults/dropped_row/raw.csv`: a new fixture (5 valid
+  HRIS rows) -- T1.7's own "Done when" calls for a dropped-row fixture
+  that wasn't built in T1.4. "Dropping" a row is simulated in the test
+  (a snapshot of only 4 of its 5 records), not baked into the file.
+- `tests/test_scoping.py`, `tests/test_matching.py`,
+  `tests/test_reconcile.py`: full coverage including all three "Done
+  when" fault scenarios failing closed with the correct hop/error named,
+  and a clean run against real synthetic data reconciling for all three
+  systems (hris, directory, erp).
+- `tests/test_fault_fixtures.py`, `tests/fixtures/faults/README.md`:
+  updated to point at where each fixture's "fails closed" proof now
+  actually lives, and added the new dropped-row fixture's sanity check.
+- `docs/learning/07-completeness-reconciliation-and-exclusions.md`,
+  `docs/learning/00-index.md` updated.
+- `PLAN.md`: T1.7 status TODO -> DONE, Attempts 0 -> 1.
+
+**Verified against real synthetic data:** HRIS identity uniqueness holds
+(201 identities, no duplicates); directory matching produces exactly 3
+legitimate "unmatched" accounts (2 true orphans + 1 registered service
+account with no HRIS identity, which is expected, not an error); scoping
+filters are currently vacuous for this dataset (0 exclusions -- both
+sample filters' excluded values never occur in the synthetic population),
+proven separately via unit tests with records that do trigger exclusion;
+all four hops reconcile cleanly for hris, directory and erp.
+
+**Tests:** `pytest -q` - 85 passed (63 prior + 22 new). `ruff check .` -
+all checks passed.
+
+**Scope note:** `auditintel run` is still a stub. These three modules are
+proven correct in isolation and against real synthetic data, but are not
+yet wired into the CLI as one pipeline -- that lands alongside T1.8's
+rule pack.
+
+**Next:** T1.8 Rule pack v1 with specifications.
+
+---
+
+## 2026-11-10 - T1.8 Rule pack v1 with specifications - DONE
+
+**What changed:**
+- `docs/audit/rule-specifications.md`: R001-R005, each with objective,
+  risk addressed, logic, parameters, boundary behavior, data fields used,
+  known limitations.
+- `config/mappings/erp_roles.yaml`: new mapping (target: entitlement) for
+  the ERP roles export, needed by R003-R005; `privileged` is deliberately
+  not mapped (see Entitlement.privileged's T1.5 docstring).
+- `src/auditintel/rules/flag.py`: `Flag` (rule_id, rule_version, system,
+  account_id, identity_id, inputs), `write_flags_csv`/`write_flags_parquet`
+  (sorted by rule_id/system/account_id, deterministic).
+- `src/auditintel/rules/context.py`: `RuleContext`, reference-data loaders
+  (service register, privileged catalog, department-entitlement map),
+  `enrich_privileged` (sets `Entitlement.privileged` from the catalog --
+  never from the source system), `build_rule_context`.
+- `src/auditintel/rules/uar_core.py`: `uar_core` v1.0.0, R001-R005 as pure
+  functions over `RuleContext`, plus the rule registry and `evaluate_all`.
+- `src/auditintel/rules/pipeline.py`: `evaluate_control` -- composes
+  connectors (T1.5) + matching (T1.7) + rules into one callable; proven
+  against real synthetic data to produce exactly the 16-flag answer key.
+- `src/auditintel/evidence/manifest.py`, `run.py`: added `FlagsEvidence`
+  (rule pack, version, flag count, CSV/Parquet hashes) to `Manifest`, and
+  `RunContext.add_flags()`. Regenerated the committed
+  `manifest.schema.json`. This closes the "hashes recorded in the
+  manifest" requirement flagged as a scope note since T1.6.
+- `tests/test_rules.py`: every rule's positive, negative and boundary
+  cases from hand-built fixtures -- including all of T1.8's named
+  boundaries (exactly `dormant_days`, never-logged-in, service-account
+  exclusion) plus R001/R002/R004/R005's own negatives.
+- `tests/test_rules_integration.py`: end-to-end flags == answer key (0
+  missed, 0 extra); the specific named boundary accounts from
+  `synthetic/plan.py` (same-day termination, rehire, ID-noise accounts)
+  land exactly where the plan says; two worked examples of re-deriving a
+  flag by hand from `inputs` alone; flags.csv/.parquet determinism.
+- `tests/test_run.py`: `RunContext.add_flags` produces a schema-valid
+  manifest with flag hashes recorded; a manifest without flags still
+  validates (`flags: null`).
+- `docs/learning/08-rules-specs-and-traceability.md`,
+  `docs/learning/00-index.md` updated.
+- `PLAN.md`: T1.8 status TODO -> DONE, Attempts 0 -> 1.
+
+**Verified end to end:** `evaluate_control` against seed-42 synthetic data
+produces 16 flags (R001:5, R002:3, R003:2, R004:2, R005:4) with zero
+missed and zero extra relative to `expected_flags.json`.
+
+**Tests:** `pytest -q` - 111 passed (85 prior + 26 new). `ruff check .` -
+all checks passed.
+
+**Open scope item (now three tasks running, worth a decision):** there is
+still no single CLI command wiring extraction, scoping, matching,
+reconciliation, rule evaluation and manifest finalization into one
+`auditintel run`. Every individual piece (T1.6, T1.7, T1.8) is built and
+proven correct in isolation and via `evaluate_control`/`RunContext`, but
+nothing yet calls them all in sequence from `auditintel run <config>`.
+Recommend either folding this into T1.9 (review population needs a real
+run's flags as input anyway) or adding a dedicated task before T1.9.
+
+**Next:** T1.9 Review population and reviewer assignment (pending a
+decision on the CLI-wiring gap above).
+
+---
+
+## 2026-11-10 - T1.9 Review population and reviewer assignment - DONE
+
+**What changed:**
+- `src/auditintel/review/reviewer.py`: `assign_reviewer` -- application
+  owner for service accounts and any privileged account (regardless of
+  match status); otherwise the matched identity's manager of record.
+  Escalates to a named fallback (`FALLBACK_REVIEWER_EMAIL`) and logs why
+  (`escalation_reason`: `no_manager` or `self_review`) when no manager
+  exists or the manager field is self-referential -- a degenerate HRIS
+  record is the only way a normal org chart could ever produce self-review,
+  since hierarchies are acyclic by construction.
+- `src/auditintel/review/population.py`: `ReviewItem`,
+  `build_review_population` (every in-scope account, flags attached as
+  metadata only -- never as a filter), `write_review_population_csv`,
+  `write_reviewer_packets` (one deterministic CSV per reviewer).
+- `src/auditintel/review/pipeline.py`: `build_review_population_for_control`
+  -- composes connectors + matching + `evaluate_control` (T1.8) +
+  reviewer assignment for one control, end to end.
+- `src/auditintel/evidence/manifest.py`, `run.py`: added
+  `ReviewPopulationEvidence` to `Manifest` and
+  `RunContext.add_review_population()`. Regenerated the committed
+  `manifest.schema.json` (third change to it, after T1.6 and T1.8).
+- `tests/test_reviewer.py`: standard/privileged/service/unmatched
+  assignment, no-manager escalation, and self-referential-manager
+  escalation (hand-built fixture, since no real synthetic identity is
+  self-referential).
+- `tests/test_review_population.py`: all four "Done when" criteria
+  against real synthetic data -- population equals every in-scope account
+  (296 = 217 directory + 79 erp), no reviewer assigned their own account,
+  every privileged account routed to an app owner, assignment
+  deterministic across independent builds -- plus flags-as-priority and
+  packet-writing checks.
+- `tests/test_run.py`: `RunContext.add_review_population` produces a
+  schema-valid manifest with the review population hash recorded.
+- `docs/learning/09-review-population-and-reviewer-appropriateness.md`,
+  `docs/learning/00-index.md` updated.
+- `PLAN.md`: T1.9 status TODO -> DONE, Attempts 0 -> 1.
+
+**Verified against real synthetic data:** 296 review items, 0 self-reviewed,
+0 escalations (expected -- the synthetic org structure has no
+self-referential or missing-manager records; escalation is proven via a
+hand-built fixture instead), every privileged account (ERP-9020, 9021,
+9022, 9043, plus any R005 privileged grants) routed to the ERP app owner,
+and identical assignment output across two independent builds.
+
+**Tests:** `pytest -q` - 125 passed (111 prior + 14 new). `ruff check .` -
+all checks passed.
+
+**Open scope item (unchanged from T1.8):** `auditintel review prepare`
+and `auditintel run` are both still CLI stubs. Every underlying piece
+(T1.6-T1.9) is built, tested, and composable via direct function calls,
+but no single CLI command runs a control end to end yet. Continuing to
+flag this rather than deciding it myself, per CLAUDE.md rule 9 (phase
+gates and structural task decisions are Eddie's call).
+
+**Next:** T1.10 Decision ingestion, coverage, timeliness and remediation.
+
+---
+
+## 2026-11-10 - T1.10 Decision ingestion, coverage, timeliness and remediation - DONE
+
+**What changed:**
+- `src/auditintel/model/control_config.py`: added `review_thresholds:
+  dict[str, Any]` to `ControlConfig` (rubber-stamp detection parameters --
+  kept separate from `rule_params`, which is scoped to the rule pack).
+  `config/controls/uar_quarterly.yaml` updated with
+  `rubber_stamp_min_items: 40` / `rubber_stamp_max_median_seconds: 5`, and
+  a pre-existing latent bug fixed: ERP's `current_path`/`prior_path`/
+  `follow_up_path` pointed at `p1.csv` etc., which the generator never
+  writes (it writes `p1_accounts.csv`) -- corrected.
+- `src/auditintel/review/decisions.py`: `Decision`, `load_decisions`
+  (fails closed on an unrecognized decision value or malformed
+  timestamp), `normalize_reviewer_id` (same case/whitespace normalization
+  as identity keys, so decision-file reviewer references compare
+  correctly against T1.9's independently-computed assignments).
+- `src/auditintel/review/coverage.py`: `build_review_coverage` -- one
+  coverage row per population item (decided or `non_response`); detects
+  `late`, `self_review` (decider == account holder, checked and reported
+  before `wrong_reviewer` so the two are never double-counted for the
+  same item), `wrong_reviewer` (decider != the independently-recomputed
+  real assignment) and `rubber_stamp` (median inter-decision time below a
+  config threshold, for reviewers at or above a config minimum item
+  count).
+- `src/auditintel/review/remediation.py`: `build_remediation` -- every
+  `revoke` checked against the P2 extract: `remediated` / `late` / `open`
+  depending on SLA deadline vs. an evaluation date (itself config-derived:
+  review window end + SLA days + 1, never a wall-clock read, since
+  `ControlConfig` doesn't yet track a follow-up extract date of its own).
+- `src/auditintel/review/pipeline.py`: `ingest_decisions_for_control` --
+  composes population, decisions, coverage and remediation; adds the
+  `unremediated_revoke` exception type from remediation results.
+- **Three real bugs found and fixed in the already-committed T1.4
+  synthetic generator**, surfaced only by demanding an *exact* match
+  against the answer key (0 missed, 0 extra) rather than a rough one:
+  1. `assigned_reviewer_for` didn't account for privilege, so 6 privileged
+     ERP accounts were "decided" by their manager instead of the app
+     owner, producing false `wrong_reviewer` exceptions. Fixed by adding
+     `plan.PRIVILEGED_ENTITLEMENTS` and `_is_privileged_account`
+     (mirrors the real engine's privileged-catalog check).
+  2. It looked up identities by the *raw* (non-normalized) identity key,
+     so the two ID-noise accounts (`DIR-9060`, `ERP-9061`, planted
+     specifically to test normalization) broke the simulator's own
+     assignment. Fixed by normalizing the lookup the same way the real
+     connector mapping does.
+  3. The self-review/late/wrong-reviewer overrides matched by identity,
+     not by a specific account, so identities holding both a directory
+     and an ERP account got the planted exception doubled (and the
+     rubber-stamp block similarly included both, diluting the per-reviewer
+     pattern in a different way). Fixed by scoping those three overrides
+     to the directory account specifically, and by computing
+     `rubber_stamp`'s expected `item_count` dynamically (90, not a
+     hardcoded 45) rather than assuming only the directory side counted.
+- `src/auditintel/evidence/manifest.py`, `run.py`: added
+  `ReviewIngestionEvidence` to `Manifest` and
+  `RunContext.add_review_ingestion()`. Regenerated `manifest.schema.json`
+  (fourth change, after T1.6, T1.8, T1.9).
+- `tests/test_decisions.py`, `tests/test_coverage.py`,
+  `tests/test_remediation.py`: schema validation and every exception type
+  from hand-built fixtures.
+- `tests/test_review_ingestion.py`: end-to-end against real synthetic
+  data -- exceptions exactly equal the answer key (9, 0 missed, 0 extra),
+  coverage reconciles to the review population (296 = 296), remediation
+  statuses match the plan exactly.
+- `tests/test_run.py`: `RunContext.add_review_ingestion` produces a
+  schema-valid manifest with coverage/exception/remediation hashes.
+- `docs/learning/10-evidence-of-review-and-closed-loop-remediation.md`,
+  `docs/learning/00-index.md`, `data/synthetic/README.md` (corrected
+  rubber-stamp item count) updated.
+- `PLAN.md`: T1.10 status TODO -> DONE, Attempts 0 -> 1.
+
+**Tests:** `pytest -q` - 148 passed (125 prior + 23 new). `ruff check .` -
+all checks passed.
+
+**Open scope item (unchanged, now spans T1.8-T1.10):** no single CLI
+command wires a full control run end to end. Every piece through decision
+ingestion is now built and tested; this is worth a decision before T1.11
+(`auditintel verify`) needs an actual run directory to verify against.
+
+**Next:** T1.11 Verify and independent re-performance (pending a decision
+on the CLI-wiring gap above -- T1.11 explicitly needs a real run to
+verify, so this can likely be deferred no further).
+
+---
+

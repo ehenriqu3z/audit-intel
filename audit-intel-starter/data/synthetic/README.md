@@ -88,8 +88,9 @@ must-not-flag cases are not supposed to appear in a real run's
 - **Late** (2): `E1051`'s and `E1052`'s decisions are dated 2 and 3 days
   after `review_window_end`.
 - **Non-response** (3): `E1053`, `E1054`, `E1055` have no decision row.
-- **Rubber-stamp** (1 reviewer, 45 items): `E1000` decides all 45 of
-  `E1001`-`E1045`'s accounts 3 seconds apart.
+- **Rubber-stamp** (1 reviewer, 90 items): `E1000` decides all of
+  `E1001`-`E1045`'s accounts -- both their directory *and* ERP account
+  each, 45 identities x 2 systems -- 3 seconds apart.
 - **Remediation** (3 revokes): `DIR-9001` (E9001) and `ERP-9005` (E9005)
   are revoked and correctly removed by P2. `DIR-9002` (E9002) is revoked
   but still present in P2 -- unremediated.

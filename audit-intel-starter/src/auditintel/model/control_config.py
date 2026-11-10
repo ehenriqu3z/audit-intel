@@ -89,6 +89,11 @@ class ControlConfig(BaseModel):
     rule_pack_version: str
     rule_params: dict[str, Any] = Field(default_factory=dict)
     reference_data: ReferenceDataPaths
+    review_thresholds: dict[str, Any] = Field(default_factory=dict)
+    """Control-owner-defined review-coverage thresholds (PLAN.md T1.10),
+    e.g. rubber-stamp detection (`rubber_stamp_min_items`,
+    `rubber_stamp_max_median_seconds`). Kept separate from `rule_params`,
+    which is scoped to the detection rule pack, not review coverage."""
 
     @field_validator("rule_pack")
     @classmethod

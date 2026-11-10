@@ -43,6 +43,51 @@ class SourceEvidence(BaseModel):
     filters: list[dict[str, Any]] = Field(default_factory=list)
 
 
+class FlagsEvidence(BaseModel):
+    """Hashes of the rule pack's output (PLAN.md T1.8) -- None until a run
+    has actually evaluated rules; a run that only extracts and snapshots
+    has no flags yet."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    rule_pack: str
+    rule_pack_version: str
+    flag_count: int
+    flags_csv_sha256: str
+    flags_parquet_sha256: str
+    erp_entitlements_p0_sha256: str
+    erp_entitlements_p1_sha256: str
+    """Rule evaluation's own inputs beyond the account populations already
+    snapshotted in `sources` -- ERP entitlements aren't a `ControlConfig`
+    population in their own right (PLAN.md T1.5's scope decision), but
+    re-performance (T1.11) still needs them captured as tamper-evident
+    run evidence, not re-read from the mutable, gitignored source files."""
+
+
+class ReviewPopulationEvidence(BaseModel):
+    """Hash of the review population (PLAN.md T1.9) -- None until a run
+    has built one."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    item_count: int
+    review_population_csv_sha256: str
+
+
+class ReviewIngestionEvidence(BaseModel):
+    """Hashes of decision ingestion's output (PLAN.md T1.10) -- coverage,
+    exceptions and remediation. None until a run has ingested decisions."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    coverage_count: int
+    exception_count: int
+    remediation_count: int
+    review_coverage_csv_sha256: str
+    review_exceptions_csv_sha256: str
+    remediation_csv_sha256: str
+
+
 class Manifest(BaseModel):
     """One run's complete evidence manifest."""
 
@@ -59,6 +104,9 @@ class Manifest(BaseModel):
     requirements_lock_sha256: str
     python_version: str
     sources: list[SourceEvidence] = Field(default_factory=list)
+    flags: FlagsEvidence | None = None
+    review_population: ReviewPopulationEvidence | None = None
+    review_ingestion: ReviewIngestionEvidence | None = None
     status: Literal["PASSED", "FAILED"]
     run_classification: Literal["production", "development"]
     failure_reason: str | None = None

@@ -24,13 +24,27 @@ from auditintel.connectors import PullResult
 from auditintel.evidence.code_identity import compute_code_identity, run_classification
 from auditintel.evidence.manifest import (
     CodeIdentityRecord,
+    FlagsEvidence,
     Manifest,
     ReferenceDataHashes,
+    ReviewIngestionEvidence,
+    ReviewPopulationEvidence,
     SourceEvidence,
 )
 from auditintel.evidence.run_log import RunLog
 from auditintel.evidence.snapshot import write_snapshot
-from auditintel.model import ControlConfig, metadata_path_for
+from auditintel.model import ControlConfig, Entitlement, metadata_path_for
+from auditintel.review import (
+    CoverageRow,
+    RemediationRow,
+    ReviewException,
+    ReviewItem,
+    write_remediation_csv,
+    write_review_coverage_csv,
+    write_review_exceptions_csv,
+    write_review_population_csv,
+)
+from auditintel.rules import Flag, write_flags_csv, write_flags_parquet
 
 
 def generate_run_id(control_id: str) -> str:
@@ -77,6 +91,9 @@ class RunContext:
     config_path: Path
     run_log: RunLog
     sources: list[SourceEvidence] = field(default_factory=list)
+    flags_evidence: FlagsEvidence | None = field(default=None)
+    review_population_evidence: ReviewPopulationEvidence | None = field(default=None)
+    review_ingestion_evidence: ReviewIngestionEvidence | None = field(default=None)
 
     @classmethod
     def start(
@@ -129,6 +146,87 @@ class RunContext:
             snapshot_sha256=snapshot.sha256,
         )
 
+    def add_flags(
+        self,
+        *,
+        flags: list[Flag],
+        rule_pack: str,
+        rule_pack_version: str,
+        erp_entitlements_p0: list[Entitlement],
+        erp_entitlements_p1: list[Entitlement],
+    ) -> None:
+        """Write `flags.csv`/`flags.parquet` and record their hashes,
+        rule pack and version -- a run that only extracted and snapshotted
+        has no flags yet, so this is optional, unlike `add_source`.
+
+        Also snapshots the ERP entitlements rule evaluation read (not
+        otherwise captured: entitlements aren't a `ControlConfig`
+        population), so re-performance (T1.11) has tamper-evident evidence
+        to re-check against, not a fresh read of the mutable source file.
+        """
+        csv_path = self.run_dir / "flags.csv"
+        parquet_path = self.run_dir / "flags.parquet"
+        write_flags_csv(csv_path, flags)
+        parquet_result = write_flags_parquet(parquet_path, flags)
+
+        p0_snapshot = write_snapshot(
+            erp_entitlements_p0, Entitlement, self.run_dir / "snapshots" / "erp_entitlements_p0.parquet"
+        )
+        p1_snapshot = write_snapshot(
+            erp_entitlements_p1, Entitlement, self.run_dir / "snapshots" / "erp_entitlements_p1.parquet"
+        )
+
+        self.flags_evidence = FlagsEvidence(
+            rule_pack=rule_pack,
+            rule_pack_version=rule_pack_version,
+            flag_count=len(flags),
+            flags_csv_sha256=hashlib.sha256(csv_path.read_bytes()).hexdigest(),
+            flags_parquet_sha256=parquet_result.sha256,
+            erp_entitlements_p0_sha256=p0_snapshot.sha256,
+            erp_entitlements_p1_sha256=p1_snapshot.sha256,
+        )
+        self.run_log.log("evaluate_rules", "PASSED", flag_count=len(flags), rule_pack=rule_pack)
+
+    def add_review_population(self, *, items: list[ReviewItem]) -> None:
+        """Write `review_population.csv` and record its hash."""
+        path = self.run_dir / "review_population.csv"
+        write_review_population_csv(path, items)
+        self.review_population_evidence = ReviewPopulationEvidence(
+            item_count=len(items),
+            review_population_csv_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+        )
+        self.run_log.log("build_review_population", "PASSED", item_count=len(items))
+
+    def add_review_ingestion(
+        self,
+        *,
+        coverage: list[CoverageRow],
+        exceptions: list[ReviewException],
+        remediation: list[RemediationRow],
+    ) -> None:
+        """Write `review_coverage.csv`, `review_exceptions.csv` and
+        `remediation.csv`, and record their hashes (PLAN.md T1.10)."""
+        coverage_path = self.run_dir / "review_coverage.csv"
+        exceptions_path = self.run_dir / "review_exceptions.csv"
+        remediation_path = self.run_dir / "remediation.csv"
+        write_review_coverage_csv(coverage_path, coverage)
+        write_review_exceptions_csv(exceptions_path, exceptions)
+        write_remediation_csv(remediation_path, remediation)
+        self.review_ingestion_evidence = ReviewIngestionEvidence(
+            coverage_count=len(coverage),
+            exception_count=len(exceptions),
+            remediation_count=len(remediation),
+            review_coverage_csv_sha256=hashlib.sha256(coverage_path.read_bytes()).hexdigest(),
+            review_exceptions_csv_sha256=hashlib.sha256(exceptions_path.read_bytes()).hexdigest(),
+            remediation_csv_sha256=hashlib.sha256(remediation_path.read_bytes()).hexdigest(),
+        )
+        self.run_log.log(
+            "ingest_decisions",
+            "PASSED",
+            coverage_count=len(coverage),
+            exception_count=len(exceptions),
+        )
+
     def finalize(
         self, *, status: Literal["PASSED", "FAILED"], failure_reason: str | None = None
     ) -> Manifest:
@@ -149,6 +247,9 @@ class RunContext:
             requirements_lock_sha256=_hash_file(self.repo_root / "requirements.lock"),
             python_version=platform.python_version(),
             sources=self.sources,
+            flags=self.flags_evidence,
+            review_population=self.review_population_evidence,
+            review_ingestion=self.review_ingestion_evidence,
             status=status,
             run_classification=run_classification(self.repo_root, code_identity),
             failure_reason=failure_reason,
