@@ -68,7 +68,7 @@ def r003_privileged_and_dormant(context: RuleContext) -> list[Flag]:
     flags = []
     for key, entitlements in context.entitlements_p1.items():
         system, account_id = key
-        if system != "erp":
+        if system not in context.entitlement_systems:
             continue
         privileged = [e for e in entitlements if e.privileged]
         if not privileged:
@@ -110,7 +110,7 @@ def r004_mover_retained_entitlement(context: RuleContext) -> list[Flag]:
     flags = []
     for key, entitlements in context.entitlements_p1.items():
         system, account_id = key
-        if system != "erp":
+        if system not in context.entitlement_systems:
             continue
         identity = matched_identity(context, key)
         if identity is None:
@@ -153,7 +153,7 @@ def r005_entitlement_added_since_prior(context: RuleContext) -> list[Flag]:
     flags = []
     for key, p1_entitlements in context.entitlements_p1.items():
         system, account_id = key
-        if system != "erp":
+        if system not in context.entitlement_systems:
             continue
         p0_entitlements = context.entitlements_p0.get(key, [])
         p0_names = {e.entitlement for e in p0_entitlements}

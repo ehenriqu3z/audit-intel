@@ -12,6 +12,7 @@ First-time setup is in `GETTING_STARTED.md`.
 - [ ] Read `docs/audit/control-narrative.md`, `risk-control-matrix.md` and `test-program.md`. These set the bar for everything after them. If anything is wrong for how your clients' auditors actually test UARs, correct it before continuing.
 
 ## After Phase 1
+- [ ] Answer the five "Decisions needed from Eddie" in `PHASE1_REPORT.md` (scoping filters, SLA basis, a tagged production run, independent review, Phase 2 gate).
 - [ ] Read `PHASE1_REPORT.md` and `docs/audit/AUDIT_REVIEW.md`, and run the exit test yourself.
 - [ ] Ideally, have someone on Fastrics' IT audit side review `AUDIT_REVIEW.md` independently.
 - [ ] Decide whether to open the Phase 2 gate.
@@ -36,3 +37,41 @@ _Claude Code records reversible decisions here._
   too deep (`audit-intel-starter\audit-intel-starter\*` instead of at the
   repo root). Moved all 8 files up to the repo root and removed the empty
   nested folder; no content was changed.
+- **2026-11-11, T1.11:** The control narrative describes the remediation
+  SLA as "illustratively 5 business days", but `remediation_sla_days` has
+  been applied as **calendar** days since T1.10, and the independent SQL
+  re-performance (`reperform/sql/remediation.sql`) follows that existing
+  behavior so the two agree. Calendar days produce an earlier deadline
+  than business days, which is the conservative direction: more revokes
+  are flagged `late`, none are missed. If your clients' controls measure
+  the SLA in business days, that is a spec change to the narrative, the
+  engine and the SQL together (plus a holiday calendar as reference data).
+- **2026-11-11, T1.11:** Verify fails a run whose manifest has no
+  `artifacts` map, so runs written before T1.11 cannot pass verify. They
+  were all development runs under `tmp_path`/`runs/` (gitignored), and a
+  verify that silently accepted an unhashed run would be weaker evidence.
+- **2026-11-11, T1.12:** PLAN.md says `auditintel package` "writes
+  `evidence/`" without saying where. It writes `packages/<run_id>/evidence/`
+  (new, gitignored), **not** inside `runs/<run_id>/`: run directories are
+  immutable (CLAUDE.md rule 5) and verify fails any unrecorded file in
+  one. `--out` changes the parent folder.
+- **2026-11-11, T1.12:** All 17 attributes are marked `built`. A17 covers
+  the engine half only (no LLM/network path exists); the AI layer it
+  constrains is still listed in `limitations.md`.
+- **2026-11-11, T1.14:** Review decisions are bound to the review
+  population by its SHA-256 (every decision row cites it), not by the
+  prepared run's ID as the T1.14.1 task text first said. The hash still
+  identifies the prepared run, and it also rejects decisions when the
+  sources changed after the packets went out. `auditintel run` no longer
+  ingests a decision file it happens to find.
+- **2026-11-11, T1.14:** The self-review/no-manager escalation reviewer is
+  `escalation_reviewer` in the control config (versioned, hashed, copied
+  into each run), not a separate reference-data file.
+- **2026-11-11, T1.14:** Control-config population paths are now relative
+  to the run's data root (`--data-dir`, default `data/synthetic`), and
+  `control_total_key` is required. Existing copies of the config need
+  this shape.
+- **2026-11-11, T1.15:** The source-code hash in `code_identity` now
+  excludes `*.egg-info/` and normalizes CRLF to LF (finding L-06), so the
+  same code hashes the same on any machine. `src_sha256` values in runs
+  made before this change are not comparable with later ones.

@@ -2,7 +2,7 @@
 
 This folder holds the generated synthetic population, control totals, the
 answer key and the reviewer-decision file, produced by
-`auditintel generate --seed <n>` and `auditintel generate decisions --seed <n>`
+`auditintel generate --seed <n>` and `auditintel generate decisions --seed <n> --review-run runs/<prepared_run>`
 (PLAN.md T1.4). Its contents are gitignored because they are regenerated
 deterministically from a seed; only this README is committed. The
 generator itself lives at `src/auditintel/synthetic/`, driven by a single

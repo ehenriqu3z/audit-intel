@@ -57,7 +57,7 @@ ERP_ACCOUNT_FIELDS = [
 ERP_ROLE_FIELDS = ["erp_user_id", "role_code"]
 DECISION_FIELDS = [
     "system", "account_id", "assigned_reviewer_id", "deciding_reviewer_id",
-    "reviewer_email", "decision", "decision_timestamp", "comment",
+    "reviewer_email", "decision", "decision_timestamp", "comment", "review_population_sha256",
 ]
 
 
@@ -535,14 +535,25 @@ def generate(seed: int, output_dir: Path | None = None) -> GenerationSummary:
     )
 
 
-def generate_decisions(seed: int, output_dir: Path | None = None) -> GenerationSummary:
+def generate_decisions(
+    seed: int, output_dir: Path | None = None, review_population_sha256: str | None = None
+) -> GenerationSummary:
     """Build and write the P1 reviewer decision file and the expected
     review-exceptions answer key for one seed. Independent of `generate()`
     having run first: the account/identity population it needs is
-    recomputed deterministically from the same seed."""
+    recomputed deterministically from the same seed.
+
+    `review_population_sha256` simulates reviewers answering the packets
+    of one prepared run: every decision row cites the hash of the review
+    population those packets came from (PLAN.md T1.14.1). Left blank, the
+    file is rejected by `auditintel review ingest`, as an unbound decision
+    file should be."""
     output_dir = output_dir or DEFAULT_OUTPUT_DIR
 
-    decisions = build_decisions(seed)
+    decisions = [
+        {**row, "review_population_sha256": review_population_sha256 or ""}
+        for row in build_decisions(seed)
+    ]
     expected_exceptions = build_expected_review_exceptions(seed)
 
     write_csv(output_dir / "decisions_p1.csv", DECISION_FIELDS, decisions)

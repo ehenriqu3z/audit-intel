@@ -77,6 +77,10 @@ their entitlements, enriched with a `privileged` flag by cross-referencing
   regardless of how recently it was created.
 - **Data fields used:** `Entitlement.privileged`, `Account.last_login`,
   `as_of_date`, `dormant_days`.
+- **Scope (revised in PLAN.md T1.14.2):** evaluated for systems whose
+  entitlement export the control config declares (`entitlements:` on the
+  population); in the sample control that is ERP only. The scope is
+  configuration, never a system name in rule code.
 - **Known limitations:** scoped to ERP only in this rule pack (the only
   system with an entitlements/roles export in Phase 1); a privileged
   directory group (e.g. Domain Admins) is catalogued but not evaluated by

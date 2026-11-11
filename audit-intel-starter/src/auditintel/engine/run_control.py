@@ -1,62 +1,81 @@
-"""End-to-end control run orchestration: pulls every population, matches,
-reconciles, evaluates the rule pack, builds the review population, and
-ingests decisions if present -- one control, start to finish, PASSED or
-FAILED.
+"""End-to-end control run orchestration: one control, start to finish,
+PASSED or FAILED.
 
-This closes the CLI-wiring gap flagged repeatedly since T1.8: every piece
-below (extraction, matching, reconciliation, rules, review population,
-decision ingestion) was already built and individually tested; this
-module is the first thing that calls them all in sequence. T1.11
-(`auditintel verify`) needs an actual run directory to verify against,
-which is what makes wiring this now, rather than deferring further, the
-right call.
+Every source path, control-total file and entitlement export comes from
+the control config, resolved against the run's data root
+(`engine.populations`). Nothing here names a system or a file layout
+(PLAN.md T1.14.2, finding H-02).
 
-Scope note: for Phase 1, population data always lives under
-`data/synthetic/` in the fixed layout `auditintel generate` produces
-(`<system>/p1.csv`, except ERP's `p1_accounts.csv`) -- this does not yet
-honor a `PopulationConfig.current_path` that points elsewhere. Real API
-connectors (Phase 4) will need that; synthetic-only Phase 1 does not.
+Two kinds of run share this function (PLAN.md T1.14.1, finding H-01):
+
+- **Prepare** (`decisions_path=None`; `auditintel run` and
+  `auditintel review prepare`): extraction, reconciliation, rules, the
+  review population, and one packet per reviewer. Every packet row
+  cites the review population's SHA-256.
+- **Ingest** (`decisions_path` given; `auditintel review ingest`): all of
+  the above from the same inputs, then the decision file is copied into
+  the run and accepted **only** if every row cites the SHA-256 of the
+  review population this run rebuilt. A decision file made against any
+  other population (changed sources, scope, rules or reference data)
+  fails the run closed instead of being matched on account keys.
+
+A decision file is never picked up implicitly from the data directory.
 """
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
-from auditintel.connectors import CsvConnector, PullRequest, load_mapping
-from auditintel.engine.matching import (
-    build_identity_index,
-    ensure_no_ambiguous_matches,
-    ensure_no_duplicate_identities,
-    match_accounts,
-    write_match_report_csv,
+from auditintel.engine.matching import write_match_report_csv
+from auditintel.engine.populations import (
+    LoadedPopulation,
+    assemble_control_data,
+    load_follow_up_accounts,
+    load_populations,
+    resolve_data_path,
 )
-from auditintel.engine.reconcile import ensure_reconciled, reconcile, write_reconciliation_csv
-from auditintel.engine.scoping import ExclusionRecord, apply_scoping_filters, write_exclusions_csv
-from auditintel.evidence import Manifest, RunContext
-from auditintel.model import Account, ControlConfig, Identity, load_control_config
-from auditintel.review import build_review_population_for_control, ingest_decisions_for_control
-from auditintel.rules import ERP_ROLES_MAPPING_PATH, RULE_PACK_NAME, RULE_PACK_VERSION, evaluate_control
+from auditintel.engine.reconcile import write_reconciliation_csv
+from auditintel.engine.scoping import write_exclusions_csv
+from auditintel.evidence import INPUTS_DIR, Manifest, RunContext
+from auditintel.model import Account, ControlConfig, load_control_config
+from auditintel.review import (
+    build_review_population_from,
+    ensure_decisions_bound,
+    ingest_decisions,
+    load_decisions,
+)
+from auditintel.rules import RULE_PACK_NAME, RULE_PACK_VERSION, evaluate_rules
+
+DECISIONS_INPUT = "decisions.csv"
+CONTROL_TOTALS_INPUT_DIR = "control_totals"
 
 
-def _resolve_population_file(data_dir: Path, system: str) -> tuple[Path, type]:
-    if system == "hris":
-        return data_dir / "hris" / "p1.csv", Identity
-    if system == "directory":
-        return data_dir / "directory" / "p1.csv", Account
-    if system == "erp":
-        return data_dir / "erp" / "p1_accounts.csv", Account
-    raise ValueError(f"unknown population system: {system!r}")
+def _copy_control_totals(ctx: RunContext, config: ControlConfig, data_dir: Path) -> None:
+    """Copy each population's control-total file into the run before any
+    population is read (finding M-02): the independent completeness
+    source is retained even if the run later fails."""
+    copied: set[str] = set()
+    for population in config.populations:
+        if population.control_total_path in copied:
+            continue
+        ctx.add_input_file(
+            source=resolve_data_path(data_dir, population.control_total_path),
+            name=f"{CONTROL_TOTALS_INPUT_DIR}/{population.control_total_path}",
+        )
+        copied.add(population.control_total_path)
 
 
-def _read_control_total(data_dir: Path, system: str) -> int:
-    """Control totals, like population files, live under `data_dir` in
-    the fixed layout the generator produces -- not at
-    `population.control_total_path` resolved against `repo_root`, which
-    would silently read stale or unrelated data (see the scope note
-    above: Phase 1 doesn't yet honor arbitrary per-population paths)."""
-    path = data_dir / system / "control_totals.json"
-    return json.loads(path.read_text(encoding="utf-8"))["p1"]
+def _snapshot(ctx: RunContext, population: LoadedPopulation) -> None:
+    ctx.add_source(
+        pull_result=population.pull,
+        control_total=population.control_total,
+        record_model=population.record_model,
+        source_path=population.source_path,
+        control_total_file=(
+            f"{INPUTS_DIR}/{CONTROL_TOTALS_INPUT_DIR}/{population.config.control_total_path}"
+        ),
+        control_total_key=population.config.control_total_key,
+    )
 
 
 def run_control(
@@ -66,6 +85,7 @@ def run_control(
     runs_dir: Path,
     data_dir: Path | None = None,
     run_id: str | None = None,
+    decisions_path: Path | None = None,
 ) -> Manifest:
     """Run one control end to end. Always returns a `Manifest` -- PASSED
     or FAILED -- and always re-raises the underlying exception on
@@ -80,78 +100,54 @@ def run_control(
     )
 
     try:
-        identity_index: dict[str, list[Identity]] = {}
-        all_match_records = []
-        all_excluded: list[ExclusionRecord] = []
-        reconciliation_results = []
+        ctx.check_reference_data()
+        _copy_control_totals(ctx, config, data_dir)
 
-        for population in config.populations:
-            system = population.system
-            file_path, record_model = _resolve_population_file(data_dir, system)
-            mapping = load_mapping(repo_root / population.mapping)
-            pull = CsvConnector().pull(
-                PullRequest(
-                    system=system, file_path=file_path, mapping=mapping,
-                    filters=tuple(population.scoping_filters),
-                )
-            )
-            control_total = _read_control_total(data_dir, system)
-            ctx.add_source(pull_result=pull, control_total=control_total, record_model=record_model)
+        populations = load_populations(config, repo_root, data_dir)
+        for population in populations:
+            _snapshot(ctx, population)
+        data = assemble_control_data(config, repo_root, data_dir, populations)
 
-            records = list(pull.records)
-            if system == "hris":
-                ensure_no_duplicate_identities(records)
-                identity_index = build_identity_index(records)
-            else:
-                all_match_records.extend(match_accounts(system, records, identity_index))
+        write_exclusions_csv(
+            ctx.run_dir / "exclusions.csv", [e for p in populations for e in p.excluded]
+        )
+        write_match_report_csv(ctx.run_dir / "match_report.csv", data.match_records)
+        write_reconciliation_csv(
+            ctx.run_dir / "reconciliation.csv", [p.reconciliation for p in populations]
+        )
 
-            in_scope, excluded = apply_scoping_filters(system, records, population.scoping_filters)
-            all_excluded.extend(excluded)
-            reconciliation_results.append(
-                reconcile(
-                    system=system, control_total=control_total, raw_row_count=pull.raw_row_count,
-                    snapshot_row_count=len(records), in_scope_count=len(in_scope),
-                    excluded_count=len(excluded), normalized_count=len(in_scope),
-                )
-            )
-
-        ensure_no_ambiguous_matches(all_match_records)
-        for result in reconciliation_results:
-            ensure_reconciled(result)
-
-        write_exclusions_csv(ctx.run_dir / "exclusions.csv", all_excluded)
-        write_match_report_csv(ctx.run_dir / "match_report.csv", all_match_records)
-        write_reconciliation_csv(ctx.run_dir / "reconciliation.csv", reconciliation_results)
-
-        flags = evaluate_control(config, repo_root, data_dir)
-        erp_roles_mapping = load_mapping(repo_root / ERP_ROLES_MAPPING_PATH)
-        erp_entitlements_p0 = CsvConnector().pull(
-            PullRequest(
-                system="erp", file_path=data_dir / "erp" / "p0_roles.csv", mapping=erp_roles_mapping
-            )
-        ).records
-        erp_entitlements_p1 = CsvConnector().pull(
-            PullRequest(
-                system="erp", file_path=data_dir / "erp" / "p1_roles.csv", mapping=erp_roles_mapping
-            )
-        ).records
+        flags = evaluate_rules(config, repo_root, data)
         ctx.add_flags(
             flags=flags,
             rule_pack=RULE_PACK_NAME,
             rule_pack_version=RULE_PACK_VERSION,
-            erp_entitlements_p0=list(erp_entitlements_p0),
-            erp_entitlements_p1=list(erp_entitlements_p1),
+            entitlements_p0=data.entitlements_p0,
+            entitlements_p1=data.entitlements_p1,
         )
 
-        review_items = build_review_population_for_control(config, repo_root, data_dir)
+        review_items = build_review_population_from(config, repo_root, data, flags)
         ctx.add_review_population(items=review_items)
 
-        if (data_dir / "decisions_p1.csv").exists():
-            _, coverage, exceptions, remediation = ingest_decisions_for_control(
-                config, repo_root, data_dir
+        if decisions_path is not None:
+            # Copy first, so a rejected decision file is itself retained as
+            # evidence of what was rejected.
+            ctx.add_input_file(source=decisions_path, name=DECISIONS_INPUT)
+            copied = ctx.run_dir / INPUTS_DIR / DECISIONS_INPUT
+            population_sha256 = ctx.review_population_evidence.review_population_csv_sha256
+            ensure_decisions_bound(copied, population_sha256)
+            ctx.run_log.log("bind_decisions", "PASSED", review_population_sha256=population_sha256)
+
+            follow_up = load_follow_up_accounts(config, repo_root, data_dir)
+            for system in sorted(follow_up):
+                ctx.add_follow_up_snapshot(
+                    system=system, records=list(follow_up[system]), record_model=Account
+                )
+            coverage, exceptions, remediation = ingest_decisions(
+                config, review_items, load_decisions(copied), follow_up
             )
             ctx.add_review_ingestion(
-                coverage=coverage, exceptions=exceptions, remediation=remediation
+                coverage=coverage, exceptions=exceptions, remediation=remediation,
+                decisions_bound_to=population_sha256,
             )
 
         return ctx.finalize(status="PASSED")

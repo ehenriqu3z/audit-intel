@@ -593,3 +593,323 @@ verify, so this can likely be deferred no further).
 
 ---
 
+
+## 2026-11-11 - T1.11 Verify and independent re-performance - DONE
+
+**What changed:**
+- `src/auditintel/reperform/sql/`: eight standalone DuckDB queries written
+  from `docs/audit/rule-specifications.md` and `control-narrative.md`, not
+  translated from the Python -- `r001`-`r005` (one per rule),
+  `review_coverage.sql`, `review_exceptions.sql`, `remediation.sql`. Each
+  cites the spec it implements and can be read beside it.
+- `src/auditintel/reperform/workspace.py`: loads one run directory into
+  in-memory DuckDB (snapshots, copied inputs, review population, decisions,
+  follow-up snapshots). Applies scoping filters itself from the raw YAML
+  config; identity vs. account sources are decided from snapshot shape,
+  never a system name. Imports nothing from `engine`/`rules`/`review`/
+  `connectors`/`model` (enforced by test). Fails closed on duplicate
+  identity keys, duplicate decisions, unknown scoping operators, missing
+  inputs and unknown parameter overrides.
+- `src/auditintel/reperform/__init__.py`: `reperform_rules`,
+  `reperform_review`; DuckDB errors (e.g. a corrupt Parquet) are re-raised
+  as `ReperformanceError`.
+- `src/auditintel/evidence/verify.py`: `verify_run` -- manifest schema
+  (`jsonschema`), run status, every artifact hash plus unrecorded/missing
+  files plus cross-check of every named manifest hash, reconciliation
+  re-check against snapshots and `exclusions.csv`, reference-data approval
+  effective on `as_of_date`, and re-performance comparison of flags,
+  exclusions, review-population completeness, coverage, exceptions and
+  remediation. All checks run; every failure is listed.
+- `src/auditintel/evidence/run.py`, `manifest.py`, `manifest.schema.json`:
+  `Manifest.artifacts` (SHA-256 of every run file except `manifest.json`
+  and `run_log.jsonl`); runs now copy config, mappings, reference data +
+  sidecars and the decision file into `inputs/` byte for byte, and snapshot
+  the P2 follow-up extract (`add_input_file`, `add_follow_up_snapshot`), so
+  a run directory is self-contained for re-performance. Fifth change to the
+  schema file.
+- `src/auditintel/engine/run_control.py`: records the decision file and
+  follow-up snapshots in the run.
+- `src/auditintel/cli.py`: `auditintel verify <run_dir>` prints the report,
+  exits 1 on FAIL. `evidence/__init__.py` docstring notes why `verify_run`
+  is not re-exported (keeps DuckDB off the run-writing path).
+- `pyproject.toml`: package data for `reperform/sql/*.sql` and
+  `evidence/*.json`, so an installed (non-editable) package can verify.
+- `tests/test_reperform.py` (8 tests), `tests/test_verify.py` (20 tests).
+- `tests/test_run.py`: line-length reformatting only.
+- `tests/test_smoke.py`: **test corrected, not weakened** -- it asserted
+  `verify` still raises `NotImplementedError`, which became false the
+  moment T1.11 implemented it. `verify` was removed from the stub list
+  exactly as `generate` and `run` were before it; `review` and `package`
+  are still checked, and `verify`'s real behavior (including non-zero exit
+  on FAIL and on a missing directory) is now covered in `test_verify.py`.
+- `docs/learning/11-reperformance-and-tamper-evidence.md`,
+  `docs/learning/00-index.md`, `HUMAN_TASKS.md` (two assumptions).
+- `PLAN.md`: T1.11 status IN_PROGRESS -> DONE, Attempts 1.
+
+**Done when, each verified by test:**
+- One-byte tamper -> `FAIL` naming the file
+  (`test_verify.py::test_tamper_detected`, 6 files incl. Parquet and
+  copied inputs).
+- Altered rule threshold in a test copy -> re-performance mismatch
+  (`test_altered_threshold_in_test_copy_causes_reperformance_mismatch`;
+  `dormant_days` 89/91 moves exactly the planted R003 boundary accounts
+  ERP-9022/ERP-9020).
+- Two fresh runs -> identical content hashes, all 29 artifacts
+  (`test_two_fresh_runs_have_identical_content_hashes`).
+- Re-performance matches on the clean run: 16 flags, 296 coverage rows,
+  9 exceptions, 3 remediations (`test_clean_run_passes`,
+  `test_reperform_matches_flags`).
+
+**Bug found and fixed during this task:** a corrupted Parquet snapshot made
+DuckDB raise `duckdb.Error`, which `verify`'s per-check guard did not catch,
+so verify crashed with a traceback instead of reporting FAIL with every
+reason. Fixed both by wrapping DuckDB errors in `ReperformanceError` and by
+making the guard record *any* exception as a FAIL reason (still never a
+pass). Regression test: `test_corrupted_snapshot_is_reported_not_raised`.
+
+**Trade-off (auditability over convenience):** runs written before T1.11
+have no `artifacts` map and now fail verify rather than being partially
+verified. Remediation SLA is applied in calendar days in both engine and
+SQL (narrative says "illustratively 5 business days"); calendar days is
+the conservative reading. Both recorded in `HUMAN_TASKS.md`.
+
+**Not re-performed (stated in the learning doc):** source-to-model mapping
+(re-performance starts from mapped snapshots; mapping accuracy is T1.5's
+strict mode + coverage report). Hashing cannot detect a fully consistent
+rewrite of files *and* manifest without object lock (`limitations.md`).
+
+**Attribute matrix:** left as `planned` -- PLAN.md assigns the status flip
+to T1.12. A05's and A13's planned test references now exist under exactly
+those names (`test_reperform.py::test_reperform_matches_flags`,
+`test_verify.py::test_tamper_detected`).
+
+**Tests:** `pytest -q` - 180 passed (152 prior, 1 of them corrected, + 28 new).
+`ruff check .` - all checks passed.
+
+**Next:** T1.12 Evidence package and attribute mapping.
+
+---
+
+## 2026-11-11 - T1.12 Evidence package and attribute mapping - DONE
+
+**What changed:**
+- `src/auditintel/evidence/package.py` (new): `build_package` verifies the
+  run (refuses on FAIL), then writes `<out>/<run_id>/evidence/`:
+  `EVIDENCE_INDEX.md` (every artifact + SHA-256 + attribute IDs + how to
+  re-perform, from `ARTIFACT_ATTRIBUTES`), `completeness_accuracy_memo.md`
+  (generated from manifest, `reconciliation.csv`, `exclusions.csv` and the
+  copied approval sidecars), `reports/*.csv` byte-for-byte copies,
+  `verify_report.txt`, `PACKAGE_HASHES.json`. Never writes into the run
+  directory, refuses to overwrite, deterministic.
+- `src/auditintel/cli.py`: `auditintel package <run_dir> [--out]`.
+- `.gitignore`: `packages/`.
+- **Fix: stale reference data never failed a run.** `RunContext.check_reference_data`
+  (`evidence/run.py`) is now the first step of `run_control`
+  (`engine/run_control.py`), logging each file's version/approver/dates
+  to `run_log.jsonl`. `model/reference_data.py::ensure_reference_data_effective`
+  now also rejects `approved_on` after `as_of_date` (verify already did;
+  engine and verify now agree).
+- **Fix: a decision with a blank reviewer/item/timestamp was accepted**
+  (it became a `wrong_reviewer` exception). `review/decisions.py`:
+  `REQUIRED_DECISION_FIELDS`, fails closed.
+- `docs/audit/attribute-matrix.md`: all 17 attributes `built`, each with
+  real `tests/<file>.py::<test>` references (multiple, `;`-separated) and
+  evidence artifacts updated to match what a run produces.
+- Tests: `tests/test_package.py` (10), `tests/test_fault_injection.py`
+  (7: six faults end to end -- unmapped status, malformed date, ambiguous
+  identity, control-total mismatch, stale reference data, blank reviewer --
+  each raising, keeping the run, writing a FAILED manifest naming the
+  cause, and failing verify; plus a clean control), `tests/test_architecture.py`
+  (3: no LLM/network imports, no eval/exec/__import__, scan coverage),
+  `tests/test_decisions.py::test_decision_schema_complete` (4 cases),
+  `tests/test_config_schema.py::test_reference_data_approved_after_as_of_date_is_rejected`,
+  `tests/test_audit_docs.py` (2: every `built` row cites tests that exist;
+  every attribute is built or in `limitations.md`).
+- `tests/test_smoke.py`: `package` removed from the stub list (same
+  correction as `verify` in T1.11); only `review` remains a stub.
+- `docs/learning/12-the-evidence-package.md`, `docs/learning/00-index.md`,
+  `HUMAN_TASKS.md` (two assumptions), `PLAN.md` (T1.12 DONE).
+
+**Done when:** every attribute is `built` with a passing test and an
+evidence artifact; enforced by `test_every_attribute_is_built_or_listed_as_a_limitation`
+and `test_every_built_attribute_cites_tests_that_exist`.
+
+**Noted for T1.13 (not fixed here, deliberately -- the audit should
+record them):** (1) `control_totals.json`, the independent completeness
+source, is not copied or hashed into the run, only its value; (2) a
+*missing* reference-data sidecar fails inside `RunContext.start`, before
+any manifest exists, so that failed run leaves no FAILED manifest;
+(3) `run_control.py` names systems (`hris`, `erp`) and fixed file layouts
+in engine code (CLAUDE.md rule 8); (4) `auditintel review` is still a stub.
+
+**Tests:** `pytest -q` - 207 passed. `ruff check .` - all checks passed.
+
+**Next:** T1.13 System audit (readiness review).
+
+---
+
+## 2026-11-11 - T1.13 System audit (readiness review) - DONE
+
+**What changed:**
+- `docs/audit/AUDIT_REVIEW.md` (new): all 19 `test-program.md` steps
+  executed against the built system, each with procedure, command output
+  and result. The walkthrough used the installed CLI
+  (`runs/UAR-Q_20261111T155348932979Z`, verify PASS, packaged). Fault steps
+  ran on scratch copies; `runs/` was not edited. The review states plainly
+  that it is a builder self-assessment, not independent assurance.
+- Findings: **H-01** review prepare/ingest not built, no reviewer packets,
+  decisions not bound to the population they were made against; **H-02**
+  engine ignores config extraction/control-total paths and names systems
+  in code (CLAUDE.md rule 8); **M-01** a failure inside `RunContext.start`
+  (missing approval sidecar) leaves no manifest and a log ending `PASSED`;
+  **M-02** control-total source file not retained; **M-03** self-review
+  escalation differs from the narrative, fallback reviewer hard-coded;
+  **L-01..L-05** SLA basis, exclusions never exercised end to end, stale
+  narrative package location, absolute local paths in evidence, rules and
+  review re-reading sources after snapshotting.
+- `PLAN.md`: T1.14.1-T1.14.5 remediation subtasks (one per High/Medium);
+  T1.13 DONE.
+- `tests/test_audit_docs.py::test_audit_review_is_complete_and_traceable`:
+  every program step has a result section, the independence statement is
+  present, every H/M finding has a T1.14.x task.
+- `docs/learning/13-auditing-the-auditor-tool.md`, `docs/learning/00-index.md`.
+
+**Nothing in the engine was changed** (per PLAN.md T1.13). Generated
+locally, all gitignored: `data/synthetic/`, `runs/UAR-Q_20261111T155348932979Z`,
+`packages/UAR-Q_20261111T155348932979Z`. A pre-T1.11 run,
+`runs/UAR-Q_20261110T223829104205Z`, was already present and fails verify
+on schema, as the T1.11 assumption says it should.
+
+**Tests:** `pytest -q` - 208 passed. `ruff check .` - all checks passed.
+
+**Next:** T1.14 Remediate findings and re-test.
+
+---
+
+## 2026-11-11 - T1.14 Remediate findings and re-test - DONE
+
+**What changed, by subtask:**
+- **T1.14.1 (H-01) Bound review.** `cli.py`: `review prepare <config>` and
+  `review ingest <config> <decisions.csv>` (sub-app), `run` no longer
+  ingests, `--data-dir` on all three, `generate decisions --review-run`
+  (required) stamps the prepared population hash. `engine/run_control.py`:
+  `decisions_path` parameter, nothing implicit; the decision file is copied
+  to `inputs/decisions.csv` *before* `review/decisions.py::ensure_decisions_bound`
+  checks every row cites the rebuilt population's SHA-256
+  (`DecisionBindingError` otherwise). `evidence/run.py::add_review_population`
+  writes `review_packets/<reviewer>.csv`, each row citing the hash
+  (`review/population.py::write_reviewer_packets`). `manifest.py`:
+  `packet_count`, `decisions_bound_to`. `evidence/verify.py`: packet
+  completeness and decision-binding re-checks. `synthetic/generator.py`:
+  `review_population_sha256` column. *As built, binding is by population
+  content hash, not prepared-run ID* (stronger; PLAN.md text updated).
+- **T1.14.2 (H-02) Config-driven extraction.** New `engine/populations.py`
+  (`load_populations`, `assemble_control_data`, `load_control_data`,
+  `load_follow_up_accounts`): every path from `PopulationConfig` relative
+  to the data root; identity vs. account from the mapping target; one
+  identity source required; entitlement exports declared in config.
+  `model/control_config.py`: `control_total_key` (required),
+  `EntitlementSourceConfig`. `config/controls/uar_quarterly.yaml`
+  rewritten accordingly. `rules/pipeline.py` (`evaluate_rules`) and
+  `review/pipeline.py` (`build_review_population_from`, `ingest_decisions`)
+  consume the snapshotted records (closes L-05); this also fixed rules and
+  review previously running on *all* records rather than in-scope ones
+  (invisible only because no record is ever excluded, see L-02).
+  `rules/context.py`, `rules/uar_core.py`: R003-R005 scope from
+  `RuleContext.entitlement_systems` (config), replacing three `"erp"`
+  literals the original audit missed. Manifest: per-system
+  `entitlement_snapshots_sha256` replaces `erp_entitlements_*`; source
+  `file_path` is data-root-relative (part of L-04).
+- **T1.14.3 (M-01).** `RunContext.start` finalizes a FAILED manifest if
+  input copying fails; `finalize` tolerates unreadable inputs (nullable
+  hashes, only in FAILED manifests).
+- **T1.14.4 (M-02).** Control-total files copied to
+  `inputs/control_totals/...`; `SourceEvidence.control_total_file/_key`;
+  verify `check_control_totals`.
+- **T1.14.5 (M-03).** `ControlConfig.escalation_reviewer` (required,
+  validated) replaces `FALLBACK_REVIEWER_EMAIL`; `review/reviewer.py`
+  and `review/population.py` take it as a parameter.
+- Docs: `control-narrative.md` (self-review escalation, evidence retained,
+  SLA basis), `rule-specifications.md` (R003 scope), `limitations.md`
+  (L-01, L-02, L-04 accepted with rationale), `AUDIT_REVIEW.md` (re-test
+  section and finding statuses), `attribute-matrix.md` (new test refs,
+  `decisions.csv`), `PLAN.md` (as-built notes on T1.14.1/T1.14.5, T1.14
+  DONE), `data/synthetic/README.md` and learning doc 11 (commands that
+  changed), `docs/learning/14-remediation-and-retest.md`, index.
+- `manifest.schema.json` regenerated (sixth change).
+
+**Tests changed, and why (CLAUDE.md rule 7: none weakened):**
+- New `tests/conftest.py::prepare_and_ingest`; `test_verify.py`,
+  `test_reperform.py`, `test_package.py`, `test_fault_injection.py` build
+  reviewed evidence through it, because decisions are no longer ingested
+  implicitly (that implicit pickup *was* finding H-01).
+  `test_two_fresh_runs_have_identical_content_hashes` compares two
+  prepare+ingest pairs for the same reason. Tamper cases added for
+  `inputs/control_totals/...` and a review packet.
+- `test_run_control.py`: replaced `test_clean_run_passes_with_full_evidence`
+  and `test_clean_run_without_decisions_still_passes` with
+  `test_prepare_then_ingest_produces_full_bound_evidence` and
+  `test_run_never_picks_up_a_decision_file_implicitly` (the old pair
+  asserted the H-01 behavior); added the control-total retention,
+  no-system-names and renamed-system tests.
+- `test_fault_injection.py`: three new faults (unbound decisions,
+  decisions for another population, missing approval sidecar).
+- `test_rules.py`: `_context` passes `entitlement_systems={"erp"}`;
+  `test_r003_is_scoped_to_erp_only` unchanged and passing; new
+  `test_r003_scope_follows_the_configured_entitlement_systems`.
+- `test_reviewer.py`: escalation reviewer passed in rather than imported.
+- `test_run.py`: `add_flags` per-system entitlement API.
+- `test_smoke.py`: the stub check had no stubs left to check; replaced by
+  `test_no_cli_command_is_a_stub` (no `NotImplementedError` in `cli.py`,
+  `review` subcommands respond).
+
+**Re-test:** full CLI cycle (`review prepare` → `generate decisions
+--review-run` → `review ingest` → `verify` PASS on both runs → `package`),
+plus the negative re-tests, recorded in `AUDIT_REVIEW.md` "Re-test
+Results". No open High findings; all Mediums remediated.
+
+**Trade-off recorded:** L-02 accepted rather than fixed. Making a filter
+able to exclude anything needs a common-model change (a new worker or
+account type) or a different filter field; that is a design decision for
+Eddie, not a remediation.
+
+**Tests:** `pytest -q` - 217 passed. `ruff check .` - all checks passed.
+
+**Next:** T1.15 Phase 1 wrap-up.
+
+---
+
+## 2026-11-11 - T1.15 Phase 1 wrap-up - DONE
+
+**What changed:**
+- `README.md` (new): purpose, quickstart (prepare → decisions → ingest →
+  verify → package), what to read, layout.
+- `PHASE1_REPORT.md` (new): what was built, all 8 exit-test criteria with
+  command output, open limitations, assumptions, five decisions needed
+  from Eddie, recommendations for Phase 2.
+- **Finding L-06, found and fixed here:** running the quickstart in a fresh
+  copy produced byte-identical evidence (38/38 artifacts) but a different
+  `src_sha256`. `evidence/code_identity.py::hash_source_tree` hashed
+  `src/auditintel.egg-info/` (install output) and raw bytes (CRLF vs LF
+  checkouts differ). It now excludes `*.egg-info/` and `__pycache__/` and
+  normalizes CRLF to LF. Tests:
+  `test_code_identity.py::test_src_hash_ignores_install_metadata_and_bytecode`,
+  `::test_src_hash_is_line_ending_independent`. Recorded in
+  `AUDIT_REVIEW.md` (L-06) and `attribute-matrix.md` (A15).
+- `docs/learning/15-phase-1-recap.md` (Mermaid run and evidence flow),
+  `docs/learning/00-index.md`, `HUMAN_TASKS.md` (four assumptions, and the
+  decisions checklist), `PLAN.md` (T1.15 DONE).
+
+**Done when:**
+- The quickstart ran end to end in a fresh temporary copy of the working
+  tree (files from `git ls-files -co --exclude-standard`, new venv,
+  `pip install -e ".[dev]"`), and `pytest -q` passed there too.
+- Every exit-test criterion holds (`PHASE1_REPORT.md`). Criterion 3's
+  exclusion half holds only vacuously (L-02), stated in the report.
+
+**Tests:** `pytest -q` - 219 passed. `ruff check .` - all checks passed.
+
+**Phase 1 complete.** `.loop/status` = `PHASE_COMPLETE`. The Phase 2 gate
+is Eddie's to open.
+
+---

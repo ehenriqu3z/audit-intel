@@ -59,13 +59,19 @@ def load_reference_data_metadata(data_path: Path) -> ReferenceDataMetadata:
 
 
 def ensure_reference_data_effective(metadata: ReferenceDataMetadata, as_of_date: date) -> None:
-    """Fail closed if reference data is not effective as of `as_of_date`.
+    """Fail closed if reference data is not effective as of `as_of_date`:
+    approved on or before it, and effective through on or after it.
 
     A register approved last year but whose `effective_through` has
     already passed must not be used for this period's determinations --
     using it would mean the control relied on reference data nobody
     currently stands behind.
     """
+    if metadata.approved_on > as_of_date:
+        raise ValueError(
+            f"reference data was not yet approved: approved_on {metadata.approved_on} "
+            f"is after as_of_date {as_of_date}"
+        )
     if metadata.effective_through < as_of_date:
         raise ValueError(
             f"reference data is stale: effective_through {metadata.effective_through} "

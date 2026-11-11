@@ -20,6 +20,41 @@ class DecisionSchemaError(ValueError):
     pass
 
 
+class DecisionBindingError(DecisionSchemaError):
+    """The decision file was not made against this run's review population."""
+
+
+BINDING_FIELD = "review_population_sha256"
+
+
+def ensure_decisions_bound(path: Path, review_population_sha256: str) -> None:
+    """Fail closed unless every decision row cites `review_population_sha256`,
+    the hash of the review population this run built (PLAN.md T1.14.1,
+    finding H-01).
+
+    Reviewers decide on packets cut from one review population; each
+    packet row carries that population's hash, and so must each decision.
+    A decision file made against any other population (an earlier
+    extract, a different scope, a different rule pack) cites a different
+    hash and is rejected outright, rather than being matched on account
+    keys and reported as if it covered this population.
+    """
+    with path.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        if BINDING_FIELD not in (reader.fieldnames or []):
+            raise DecisionBindingError(
+                f"{path}: no {BINDING_FIELD} column; decisions must cite the review "
+                "population they were made against"
+            )
+        for row_index, row in enumerate(reader, start=1):
+            cited = (row.get(BINDING_FIELD) or "").strip()
+            if cited != review_population_sha256:
+                raise DecisionBindingError(
+                    f"{path}:{row_index}: decision cites review population {cited or '(blank)'!r}, "
+                    f"but this run's review population is {review_population_sha256!r}"
+                )
+
+
 @dataclass(frozen=True)
 class Decision:
     system: str
@@ -37,13 +72,26 @@ def normalize_reviewer_id(value: str) -> str:
     return value if "@" in value else value.strip().lower()
 
 
+REQUIRED_DECISION_FIELDS = (
+    "system", "account_id", "deciding_reviewer_id", "decision", "decision_timestamp",
+)
+"""Attribute A09: evidence of review needs the item, who decided, what
+they decided and when. A row missing any of these is not evidence of
+review, so it fails the load rather than becoming a default."""
+
+
 def load_decisions(path: Path) -> list[Decision]:
-    """Fails closed on an unrecognized `decision` value or a malformed
-    timestamp, naming the row and file -- the same strict-mode discipline
+    """Fails closed on a blank required field, an unrecognized `decision`
+    value or a malformed timestamp, naming the row and file -- the same strict-mode discipline
     as the connector mapping layer (T1.5)."""
     decisions = []
     with path.open(encoding="utf-8", newline="") as handle:
         for row_index, row in enumerate(csv.DictReader(handle), start=1):
+            blank = [f for f in REQUIRED_DECISION_FIELDS if not (row.get(f) or "").strip()]
+            if blank:
+                raise DecisionSchemaError(
+                    f"{path}:{row_index}: required decision field(s) blank or missing: {blank}"
+                )
             decision_value = row["decision"]
             if decision_value not in DECISION_VALUES:
                 raise DecisionSchemaError(

@@ -43,6 +43,7 @@ def build_review_population(
     entitlements_by_key: dict[tuple[str, str], list[Entitlement]],
     flags_by_key: dict[tuple[str, str], list[str]],
     application_owner_map: dict[str, str],
+    escalation_reviewer: str,
 ) -> list[ReviewItem]:
     """Build one review item per account. Deterministic: the output order
     and every assignment depend only on the inputs, never on dict
@@ -63,6 +64,7 @@ def build_review_population(
             identity=identity,
             is_privileged=is_privileged,
             application_owner_map=application_owner_map,
+            escalation_reviewer=escalation_reviewer,
         )
         items.append(
             ReviewItem(
@@ -103,9 +105,14 @@ def _safe_filename(reviewer: str) -> str:
     return "".join(c if c.isalnum() or c in "-_" else "_" for c in reviewer)
 
 
-def write_reviewer_packets(packets_dir: Path, items: list[ReviewItem]) -> dict[str, Path]:
+def write_reviewer_packets(
+    packets_dir: Path, items: list[ReviewItem], review_population_sha256: str | None = None
+) -> dict[str, Path]:
     """One deterministic CSV per reviewer, so each reviewer gets exactly
-    their own assigned items and nothing else."""
+    their own assigned items and nothing else. With
+    `review_population_sha256`, every row also carries the hash of the
+    population the packet was cut from, which each returned decision must
+    cite (PLAN.md T1.14.1)."""
     by_reviewer: dict[str, list[ReviewItem]] = {}
     for item in items:
         by_reviewer.setdefault(item.assignment.reviewer, []).append(item)
@@ -116,6 +123,16 @@ def write_reviewer_packets(packets_dir: Path, items: list[ReviewItem]) -> dict[s
             by_reviewer[reviewer], key=lambda item: (item.system, item.account_id)
         )
         path = packets_dir / f"{_safe_filename(reviewer)}.csv"
-        write_review_population_csv(path, reviewer_items)
+        if review_population_sha256 is None:
+            write_review_population_csv(path, reviewer_items)
+        else:
+            write_csv(
+                path,
+                [*REVIEW_POPULATION_FIELDS, "review_population_sha256"],
+                [
+                    {**_row(item), "review_population_sha256": review_population_sha256}
+                    for item in reviewer_items
+                ],
+            )
         paths[reviewer] = path
     return paths

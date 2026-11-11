@@ -71,3 +71,29 @@ def test_src_hash_is_independent_of_git(tmp_path: Path) -> None:
     assert identity.git_head is None
     assert identity.dirty is False
     assert len(identity.src_sha256) == 64
+
+
+def test_src_hash_ignores_install_metadata_and_bytecode(tmp_path: Path) -> None:
+    """Finding L-06 (found in T1.15): `pip install -e` writes
+    `src/<pkg>.egg-info/`, whose content varies by install. Identical
+    code must have an identical identity whether or not it is present."""
+    (tmp_path / "src" / "pkg").mkdir(parents=True)
+    (tmp_path / "src" / "pkg" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    clean = compute_code_identity(tmp_path).src_sha256
+    (tmp_path / "src" / "pkg.egg-info").mkdir()
+    (tmp_path / "src" / "pkg.egg-info" / "SOURCES.txt").write_text("anything\n", encoding="utf-8")
+    (tmp_path / "src" / "pkg" / "__pycache__").mkdir()
+    (tmp_path / "src" / "pkg" / "__pycache__" / "a.pyc").write_bytes(b"\x00\x01")
+    assert compute_code_identity(tmp_path).src_sha256 == clean
+
+
+def test_src_hash_is_line_ending_independent(tmp_path: Path) -> None:
+    """A Windows checkout (CRLF) and a POSIX checkout (LF) of the same
+    commit must hash the same; a real content change must not."""
+    lf, crlf, changed = tmp_path / "lf", tmp_path / "crlf", tmp_path / "changed"
+    for root, content in ((lf, b"x = 1\ny = 2\n"), (crlf, b"x = 1\r\ny = 2\r\n"),
+                          (changed, b"x = 1\ny = 3\n")):
+        (root / "src").mkdir(parents=True)
+        (root / "src" / "a.py").write_bytes(content)
+    assert compute_code_identity(lf).src_sha256 == compute_code_identity(crlf).src_sha256
+    assert compute_code_identity(lf).src_sha256 != compute_code_identity(changed).src_sha256

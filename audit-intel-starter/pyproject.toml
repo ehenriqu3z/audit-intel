@@ -34,6 +34,9 @@ auditintel = "auditintel.cli:app"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+auditintel = ["evidence/*.json", "reperform/sql/*.sql"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

@@ -10,12 +10,16 @@ from auditintel.review.coverage import (
 )
 from auditintel.review.decisions import (
     Decision,
+    DecisionBindingError,
     DecisionSchemaError,
+    ensure_decisions_bound,
     load_decisions,
     normalize_reviewer_id,
 )
 from auditintel.review.pipeline import (
     build_review_population_for_control,
+    build_review_population_from,
+    ingest_decisions,
     ingest_decisions_for_control,
 )
 from auditintel.review.population import (
@@ -26,17 +30,17 @@ from auditintel.review.population import (
 )
 from auditintel.review.remediation import RemediationRow, build_remediation, write_remediation_csv
 from auditintel.review.reviewer import (
-    FALLBACK_REVIEWER_EMAIL,
     ReviewerAssignment,
     assign_reviewer,
     load_application_owner_map,
 )
 
 __all__ = [
-    "FALLBACK_REVIEWER_EMAIL",
     "CoverageRow",
     "Decision",
+    "DecisionBindingError",
     "DecisionSchemaError",
+    "ensure_decisions_bound",
     "RemediationRow",
     "ReviewException",
     "ReviewItem",
@@ -45,6 +49,8 @@ __all__ = [
     "build_review_coverage",
     "build_review_population",
     "build_review_population_for_control",
+    "build_review_population_from",
+    "ingest_decisions",
     "build_remediation",
     "ingest_decisions_for_control",
     "load_application_owner_map",

@@ -11,7 +11,7 @@ from auditintel.rules.context import (
     matched_identity,
 )
 from auditintel.rules.flag import Flag, FlagsParquetResult, write_flags_csv, write_flags_parquet
-from auditintel.rules.pipeline import ERP_ROLES_MAPPING_PATH, evaluate_control
+from auditintel.rules.pipeline import evaluate_control, evaluate_rules
 from auditintel.rules.uar_core import (
     RULE_PACK_NAME,
     RULE_PACK_VERSION,
@@ -25,7 +25,6 @@ from auditintel.rules.uar_core import (
 )
 
 __all__ = [
-    "ERP_ROLES_MAPPING_PATH",
     "RULE_PACK_NAME",
     "RULE_PACK_VERSION",
     "RULE_REGISTRY",
@@ -36,6 +35,7 @@ __all__ = [
     "enrich_privileged",
     "evaluate_all",
     "evaluate_control",
+    "evaluate_rules",
     "load_department_entitlement_map",
     "load_privileged_catalog",
     "load_service_account_register",

@@ -45,9 +45,25 @@ class ScopingFilter(BaseModel):
         return value
 
 
+class EntitlementSourceConfig(BaseModel):
+    """A population's entitlement (role) export, for rules that read
+    entitlements (R003-R005). Its mapping must target `entitlement`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    mapping: str
+    current_path: str
+    prior_path: str
+
+
 class PopulationConfig(BaseModel):
     """One source system's population: where to pull it from, how to map
-    it, and the paths an engine run reconciles across (PLAN.md T1.7)."""
+    it, and the paths an engine run reconciles across (PLAN.md T1.7).
+
+    Every `*_path` is relative to the run's data root (`--data-dir`,
+    default `data/synthetic`). The engine reads exactly these paths
+    (PLAN.md T1.14.2); nothing about a population's files is hard-coded.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -58,6 +74,10 @@ class PopulationConfig(BaseModel):
     prior_path: str | None = None
     follow_up_path: str | None = None
     control_total_path: str
+    control_total_key: str
+    """Which entry in the control-total file is the independent total for
+    `current_path` (e.g. `p1`). Required: never guessed."""
+    entitlements: EntitlementSourceConfig | None = None
     scoping_filters: list[ScopingFilter] = Field(default_factory=list)
 
 
@@ -89,11 +109,23 @@ class ControlConfig(BaseModel):
     rule_pack_version: str
     rule_params: dict[str, Any] = Field(default_factory=dict)
     reference_data: ReferenceDataPaths
+    escalation_reviewer: str
+    """Who reviews an item when no sound manager-based assignment exists
+    (no manager on file, or a self-referential manager record). A
+    control-owner decision, so it lives here, versioned and hashed with
+    the rest of the control, not in engine code (PLAN.md T1.14.5)."""
     review_thresholds: dict[str, Any] = Field(default_factory=dict)
     """Control-owner-defined review-coverage thresholds (PLAN.md T1.10),
     e.g. rubber-stamp detection (`rubber_stamp_min_items`,
     `rubber_stamp_max_median_seconds`). Kept separate from `rule_params`,
     which is scoped to the detection rule pack, not review coverage."""
+
+    @field_validator("escalation_reviewer")
+    @classmethod
+    def escalation_reviewer_must_be_an_address(cls, value: str) -> str:
+        if "@" not in value or value != value.strip():
+            raise ValueError(f"escalation_reviewer must be an email address, got {value!r}")
+        return value
 
     @field_validator("rule_pack")
     @classmethod

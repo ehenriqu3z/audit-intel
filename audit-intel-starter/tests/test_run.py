@@ -181,7 +181,6 @@ def test_manifest_without_flags_has_a_null_flags_field(tmp_path: Path) -> None:
 def test_add_flags_records_hashes_in_a_schema_valid_manifest(tmp_path: Path) -> None:
     from auditintel.connectors import CsvConnector, PullRequest, load_mapping
     from auditintel.rules import (
-        ERP_ROLES_MAPPING_PATH,
         RULE_PACK_NAME,
         RULE_PACK_VERSION,
         evaluate_control,
@@ -193,15 +192,25 @@ def test_add_flags_records_hashes_in_a_schema_valid_manifest(tmp_path: Path) -> 
     flags = evaluate_control(config, REPO_ROOT, data_dir)
     assert len(flags) == 16
 
-    roles_mapping = load_mapping(REPO_ROOT / ERP_ROLES_MAPPING_PATH)
+    roles_mapping = load_mapping(REPO_ROOT / "config" / "mappings" / "erp_roles.yaml")
     p0_entitlements = list(
         CsvConnector()
-        .pull(PullRequest(system="erp", file_path=data_dir / "erp" / "p0_roles.csv", mapping=roles_mapping))
+        .pull(
+            PullRequest(
+                system="erp", file_path=data_dir / "erp" / "p0_roles.csv",
+                mapping=roles_mapping,
+            )
+        )
         .records
     )
     p1_entitlements = list(
         CsvConnector()
-        .pull(PullRequest(system="erp", file_path=data_dir / "erp" / "p1_roles.csv", mapping=roles_mapping))
+        .pull(
+            PullRequest(
+                system="erp", file_path=data_dir / "erp" / "p1_roles.csv",
+                mapping=roles_mapping,
+            )
+        )
         .records
     )
 
@@ -210,8 +219,8 @@ def test_add_flags_records_hashes_in_a_schema_valid_manifest(tmp_path: Path) -> 
         flags=flags,
         rule_pack=RULE_PACK_NAME,
         rule_pack_version=RULE_PACK_VERSION,
-        erp_entitlements_p0=p0_entitlements,
-        erp_entitlements_p1=p1_entitlements,
+        entitlements_p0={"erp": p0_entitlements},
+        entitlements_p1={"erp": p1_entitlements},
     )
     manifest = ctx.finalize(status="PASSED")
 

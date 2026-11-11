@@ -66,17 +66,35 @@ def has_tag_at_head(repo_root: Path) -> bool:
     return True
 
 
+def _is_source_file(path: Path) -> bool:
+    """Source, not build or install output: `__pycache__/` bytecode and
+    `*.egg-info/` (written by `pip install -e`, its content varies by
+    install) are excluded, so identical code has an identical identity in
+    every environment (PHASE1_REPORT.md, finding L-06)."""
+    return path.is_file() and not any(
+        part == "__pycache__" or part.endswith(".egg-info") for part in path.parts
+    )
+
+
+def _content_hash(path: Path) -> str:
+    """SHA-256 of a source file with CRLF normalized to LF, so a Windows
+    checkout (`core.autocrlf`) and a POSIX checkout of the same commit
+    hash the same. The hash identifies source *content*, not how one
+    checkout happened to store its line endings."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def hash_source_tree(src_dir: Path) -> str:
-    """A SHA-256 over every file under `src_dir`, independent of git.
+    """A SHA-256 over every source file under `src_dir`, independent of git.
 
     Deterministic regardless of filesystem iteration order: files are
     hashed individually, paired with their POSIX-style relative path, then
     the sorted list of (path, hash) pairs is itself hashed as JSON.
     """
     entries = [
-        (path.relative_to(src_dir).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest())
+        (path.relative_to(src_dir).as_posix(), _content_hash(path))
         for path in src_dir.rglob("*")
-        if path.is_file() and "__pycache__" not in path.parts
+        if _is_source_file(path)
     ]
     entries.sort(key=lambda entry: entry[0])
     return hashlib.sha256(json.dumps(entries, sort_keys=True).encode("utf-8")).hexdigest()

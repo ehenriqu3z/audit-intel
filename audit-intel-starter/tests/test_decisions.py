@@ -56,3 +56,24 @@ def test_decision_schema_error_is_a_value_error() -> None:
 def test_normalize_reviewer_id_lowercases_identity_ids_but_not_emails() -> None:
     assert normalize_reviewer_id(" E1000 ") == "e1000"
     assert normalize_reviewer_id("app-owner-erp@example.com") == "app-owner-erp@example.com"
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        "directory,DIR-1,E1000,,e1000@example.com,retain,2026-04-02T09:00:00,",
+        "directory,DIR-1,E1000,  ,e1000@example.com,retain,2026-04-02T09:00:00,",
+        "directory,,E1000,E1000,e1000@example.com,retain,2026-04-02T09:00:00,",
+        "directory,DIR-1,E1000,E1000,e1000@example.com,retain,,",
+    ],
+)
+def test_decision_schema_complete(tmp_path: Path, row: str) -> None:
+    """Attribute A09: a decision with no reviewer identity, item or
+    timestamp is not evidence of review and fails closed."""
+    path = _write(
+        tmp_path / "decisions.csv",
+        "system,account_id,assigned_reviewer_id,deciding_reviewer_id,reviewer_email,decision,"
+        "decision_timestamp,comment\n" + row + "\n",
+    )
+    with pytest.raises(DecisionSchemaError, match="blank or missing"):
+        load_decisions(path)

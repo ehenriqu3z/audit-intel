@@ -218,7 +218,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `10-evidence-of-review-and-closed-loop-remediation.md` covers what "evidence of review" means to an auditor, why decisions need identity and timestamps, and why remediation must be verified rather than assumed.
 
 ### T1.11 Verify and independent re-performance
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.10
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.10
 - **Build:**
   - `src/auditintel/reperform/` re-implements R001 to R005 and the review-coverage checks in DuckDB SQL, written from `rule-specifications.md` and **not** by translating the Python.
   - `auditintel verify runs/<id>` does the following:
@@ -236,7 +236,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `11-reperformance-and-tamper-evidence.md` covers how auditors re-perform, why an independent implementation catches errors a single implementation hides, and the limits of hash-based tamper evidence without object lock.
 
 ### T1.12 Evidence package and attribute mapping
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.11
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.11
 - **Build:** `auditintel package runs/<id>` writes `evidence/` containing:
   - `EVIDENCE_INDEX.md`: each artifact with its hash, which attribute IDs it supports, and how to re-perform it.
   - `completeness_accuracy_memo.md`: generated from manifest data, stating extraction parameters, control totals, exclusions and reconciliation results.
@@ -246,7 +246,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `12-the-evidence-package.md` covers how an auditor uses the package, and how it maps to a walkthrough and testing workpaper.
 
 ### T1.13 System audit (readiness review)
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.12
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.12
 - **Build:** act as a skeptical external IT auditor and execute `docs/audit/test-program.md` against the built system. Write `docs/audit/AUDIT_REVIEW.md` covering:
   - For each test step: procedure, evidence examined (with the command and its output), result.
   - Findings rated High, Medium or Low, each with condition, criteria, cause, effect and recommendation.
@@ -257,13 +257,19 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `13-auditing-the-auditor-tool.md` covers how findings are written, how severity is judged, and why independence matters.
 
 ### T1.14 Remediate findings and re-test
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.13
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.13
 - **Build:** work each `T1.14.x` subtask, then re-run the affected test-program steps and update `AUDIT_REVIEW.md` with the re-test results. Findings not fixed are documented, with a rationale, in `limitations.md`.
 - **Done when:** no open High findings remain; every Medium is remediated or accepted with a rationale; the full phase exit test passes.
+- **Remediation subtasks** (raised by T1.13, `docs/audit/AUDIT_REVIEW.md`):
+  - **T1.14.1 (H-01) Bound review prepare/ingest.** `auditintel review prepare <config>` writes deterministic per-reviewer packets into a run, hashed in its manifest, each row citing the review-population SHA-256; `auditintel review ingest <config> <decisions.csv>` rebuilds the population from the same inputs and accepts decisions only if every row cites that SHA-256, fails closed on mismatch, and records the binding in the manifest. *(As built: bound by population content hash rather than prepared-run ID. The hash identifies the prepared run, and it also catches sources that changed after the packets went out, which a run-ID citation would not.)* Done when: an ingest against a different population fails closed; packets appear in `EVIDENCE_INDEX.md`; re-test of steps 1 and 2 passes.
+  - **T1.14.2 (H-02) Config-driven extraction, no system names in engine code.** Resolve every population/control-total/follow-up path from `PopulationConfig`; decide identity vs. account from the mapping target; move the entitlement export into config; pass snapshotted records through rules and review (also closes L-05). Done when: a renamed system runs end to end with only config/mapping changes, and a static test finds no system-name literals in `engine/`, `rules/`, `review/`.
+  - **T1.14.3 (M-01) Always write a FAILED manifest.** Input copying/validation moves inside the guarded section; `finalize` tolerates unreadable inputs. Done when: the missing-sidecar fault yields a FAILED manifest and a FAILED log line.
+  - **T1.14.4 (M-02) Retain the control-total source.** Copy and hash control-total files into `inputs/`; verify agrees manifest values to them. Done when: tampering the copied control-total file fails verify.
+  - **T1.14.5 (M-03) Escalation reviewer in reference data; narrative aligned.** Fallback reviewer moves to approved, versioned reference data *(as built: the control config's required `escalation_reviewer`, which is versioned, hashed and copied into every run like the rest of the control owner's settings)*; narrative updated to the actual design and rationale. Done when: no reviewer identity literal remains in `review/`; narrative and engine agree.
 - **Learning doc:** `14-remediation-and-retest.md`.
 
 ### T1.15 Phase 1 wrap-up
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T1.14
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T1.14
 - **Build:**
   - A README quickstart.
   - Current versions of `docs/learning/00-index.md` and `docs/audit/` docs.

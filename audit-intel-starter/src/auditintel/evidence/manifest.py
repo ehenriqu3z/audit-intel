@@ -26,8 +26,10 @@ class CodeIdentityRecord(BaseModel):
 class ReferenceDataHashes(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    data_sha256: str
-    metadata_sha256: str
+    data_sha256: str | None
+    metadata_sha256: str | None
+    """None only in a FAILED run's manifest, when the file could not be
+    read (the failure recorded in `failure_reason`)."""
 
 
 class SourceEvidence(BaseModel):
@@ -40,6 +42,10 @@ class SourceEvidence(BaseModel):
     raw_row_count: int
     snapshot_sha256: str
     control_total: int
+    control_total_file: str | None = None
+    """Run-relative path of the copied control-total file the total was
+    read from (finding M-02), so the independent source can be re-examined."""
+    control_total_key: str | None = None
     filters: list[dict[str, Any]] = Field(default_factory=list)
 
 
@@ -55,13 +61,11 @@ class FlagsEvidence(BaseModel):
     flag_count: int
     flags_csv_sha256: str
     flags_parquet_sha256: str
-    erp_entitlements_p0_sha256: str
-    erp_entitlements_p1_sha256: str
-    """Rule evaluation's own inputs beyond the account populations already
-    snapshotted in `sources` -- ERP entitlements aren't a `ControlConfig`
-    population in their own right (PLAN.md T1.5's scope decision), but
-    re-performance (T1.11) still needs them captured as tamper-evident
-    run evidence, not re-read from the mutable, gitignored source files."""
+    entitlement_snapshots_sha256: dict[str, str] = Field(default_factory=dict)
+    """Run-relative path -> SHA-256 of each entitlement snapshot rule
+    evaluation read (`snapshots/<system>_entitlements_<period>.parquet`),
+    so re-performance (T1.11) reads tamper-evident evidence rather than
+    the mutable source files."""
 
 
 class ReviewPopulationEvidence(BaseModel):
@@ -72,6 +76,9 @@ class ReviewPopulationEvidence(BaseModel):
 
     item_count: int
     review_population_csv_sha256: str
+    packet_count: int = 0
+    """Per-reviewer packets under `review_packets/`, each row citing
+    `review_population_csv_sha256` (PLAN.md T1.14.1)."""
 
 
 class ReviewIngestionEvidence(BaseModel):
@@ -86,6 +93,10 @@ class ReviewIngestionEvidence(BaseModel):
     review_coverage_csv_sha256: str
     review_exceptions_csv_sha256: str
     remediation_csv_sha256: str
+    decisions_bound_to: str | None = None
+    """The review-population SHA-256 every ingested decision cited, checked
+    equal to this run's `review_population_csv_sha256` before ingestion
+    (PLAN.md T1.14.1)."""
 
 
 class Manifest(BaseModel):
@@ -98,7 +109,7 @@ class Manifest(BaseModel):
     control_version: str
     as_of_date: date
     config_sha256: str
-    mapping_sha256: dict[str, str]
+    mapping_sha256: dict[str, str | None]
     reference_data_sha256: dict[str, ReferenceDataHashes]
     code_identity: CodeIdentityRecord
     requirements_lock_sha256: str
@@ -107,6 +118,15 @@ class Manifest(BaseModel):
     flags: FlagsEvidence | None = None
     review_population: ReviewPopulationEvidence | None = None
     review_ingestion: ReviewIngestionEvidence | None = None
+    artifacts: dict[str, str] = Field(default_factory=dict)
+    """SHA-256 of every file in the run directory except `manifest.json`
+    itself and `run_log.jsonl` (which carries wall-clock timestamps and is
+    appended after the manifest is written), keyed by POSIX path relative
+    to the run directory. This is what `auditintel verify` recomputes
+    (PLAN.md T1.11): a single map covering every artifact, including the
+    copied-in inputs under `inputs/`, so no evidence file can sit in a run
+    directory unhashed and an added or deleted file is as visible as an
+    edited one."""
     status: Literal["PASSED", "FAILED"]
     run_classification: Literal["production", "development"]
     failure_reason: str | None = None

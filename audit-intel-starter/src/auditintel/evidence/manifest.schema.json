@@ -35,13 +35,12 @@
       "additionalProperties": false,
       "description": "Hashes of the rule pack's output (PLAN.md T1.8) -- None until a run\nhas actually evaluated rules; a run that only extracts and snapshots\nhas no flags yet.",
       "properties": {
-        "erp_entitlements_p0_sha256": {
-          "title": "Erp Entitlements P0 Sha256",
-          "type": "string"
-        },
-        "erp_entitlements_p1_sha256": {
-          "title": "Erp Entitlements P1 Sha256",
-          "type": "string"
+        "entitlement_snapshots_sha256": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Entitlement Snapshots Sha256",
+          "type": "object"
         },
         "flag_count": {
           "title": "Flag Count",
@@ -69,9 +68,7 @@
         "rule_pack_version",
         "flag_count",
         "flags_csv_sha256",
-        "flags_parquet_sha256",
-        "erp_entitlements_p0_sha256",
-        "erp_entitlements_p1_sha256"
+        "flags_parquet_sha256"
       ],
       "title": "FlagsEvidence",
       "type": "object"
@@ -80,12 +77,26 @@
       "additionalProperties": false,
       "properties": {
         "data_sha256": {
-          "title": "Data Sha256",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Data Sha256"
         },
         "metadata_sha256": {
-          "title": "Metadata Sha256",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Metadata Sha256"
         }
       },
       "required": [
@@ -102,6 +113,18 @@
         "coverage_count": {
           "title": "Coverage Count",
           "type": "integer"
+        },
+        "decisions_bound_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decisions Bound To"
         },
         "exception_count": {
           "title": "Exception Count",
@@ -143,6 +166,11 @@
           "title": "Item Count",
           "type": "integer"
         },
+        "packet_count": {
+          "default": 0,
+          "title": "Packet Count",
+          "type": "integer"
+        },
         "review_population_csv_sha256": {
           "title": "Review Population Csv Sha256",
           "type": "string"
@@ -165,6 +193,30 @@
         "control_total": {
           "title": "Control Total",
           "type": "integer"
+        },
+        "control_total_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Control Total File"
+        },
+        "control_total_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Control Total Key"
         },
         "file_path": {
           "title": "File Path",
@@ -211,6 +263,13 @@
   "additionalProperties": false,
   "description": "One run's complete evidence manifest.",
   "properties": {
+    "artifacts": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Artifacts",
+      "type": "object"
+    },
     "as_of_date": {
       "format": "date",
       "title": "As Of Date",
@@ -256,7 +315,14 @@
     },
     "mapping_sha256": {
       "additionalProperties": {
-        "type": "string"
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "title": "Mapping Sha256",
       "type": "object"

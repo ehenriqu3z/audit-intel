@@ -52,6 +52,43 @@ assurance than it provides.
   A real production population should use a defined statistical sample
   size, which has not yet been designed.
 
+## Accepted from the Phase 1 Readiness Review
+
+Findings from `AUDIT_REVIEW.md` accepted rather than fixed in T1.14, each
+with its rationale:
+
+- **L-01 Remediation SLA basis.** Calendar days, evaluated at a derived
+  date, where the narrative's illustrative SLA is business days.
+  Accepted: calendar days are conservative (more revokes flagged late,
+  none missed). A business-day SLA needs a holiday calendar as approved
+  reference data, and the P2 extract date needs recording with the
+  follow-up extract. Both belong with the real connector (Phase 4).
+- **L-02 Scoping filters cannot exclude anything.** Both sample filters
+  exclude values the common model cannot represent (`worker_type` is
+  only ever `employee` or `contractor`, and `disabled_placeholder` is not
+  an `AccountType`), so `exclusions.csv` is always empty and the
+  exclusion path has only been proven by unit tests and by verify's
+  exclusion re-performance on empty sets. Accepted for Phase 1: a filter
+  that can bite needs either a wider common model (e.g. an `intern`
+  worker type) or a different filter field. Both are design decisions for
+  Eddie, recorded in `PHASE1_REPORT.md`.
+- **L-04 Absolute paths in failure messages.** Source paths in the
+  manifest are now relative to the data root (T1.14.2). An exception
+  message quoted in `failure_reason` can still contain an absolute local
+  path. Accepted: it appears only in FAILED runs, which never verify.
+
+## Found at Phase 1 Wrap-up
+
+- **Evidence is verifiable only by the engine version that wrote it.**
+  `manifest.json` carries no schema version, and `verify` validates
+  against the current schema only. The T1.13 walkthrough run
+  (`runs/UAR-Q_20261111T155348932979Z`), written before the T1.14
+  manifest changes, now fails verify on schema, although nothing in it
+  changed. Evidence has to stay verifiable for its retention period, so
+  before any real run: version the manifest schema, keep every published
+  schema, and have verify validate each run against the version it
+  declares.
+
 ## Planned Resolution
 
 Each item above is either addressed by a specific later phase (noted

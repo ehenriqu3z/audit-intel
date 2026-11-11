@@ -5,6 +5,7 @@ __pycache__/
 .ruff_cache/
 .loop/
 runs/
+packages/
 data/synthetic/*
 !data/synthetic/README.md
 .env

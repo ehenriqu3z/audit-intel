@@ -15,3 +15,8 @@ external auditor would ask, and whether we've answered it yet.
 | 08 | [08-rules-specs-and-traceability.md](08-rules-specs-and-traceability.md) | T1.8 | Spec-to-code-to-test traceability, rule versioning, and why stored inputs answer the accuracy assertion |
 | 09 | [09-review-population-and-reviewer-appropriateness.md](09-review-population-and-reviewer-appropriateness.md) | T1.9 | Why reviewing only flagged items fails the precision test, and the independence and self-review requirements |
 | 10 | [10-evidence-of-review-and-closed-loop-remediation.md](10-evidence-of-review-and-closed-loop-remediation.md) | T1.10 | What "evidence of review" means to an auditor, why decisions need identity and timestamps, and why remediation must be verified rather than assumed |
+| 11 | [11-reperformance-and-tamper-evidence.md](11-reperformance-and-tamper-evidence.md) | T1.11 | How auditors re-perform, why an independent implementation catches errors a single one hides, and the limits of hash-based tamper evidence without object lock |
+| 12 | [12-the-evidence-package.md](12-the-evidence-package.md) | T1.12 | How an auditor uses the package, and how it maps to a walkthrough and testing workpaper |
+| 13 | [13-auditing-the-auditor-tool.md](13-auditing-the-auditor-tool.md) | T1.13 | How findings are written, how severity is judged, and why independence matters |
+| 14 | [14-remediation-and-retest.md](14-remediation-and-retest.md) | T1.14 | Closing findings by re-performing the procedure that found them, binding review to content, and accepting with rationale |
+| 15 | [15-phase-1-recap.md](15-phase-1-recap.md) | T1.15 | The whole run and evidence flow in one diagram, and what the phase taught |

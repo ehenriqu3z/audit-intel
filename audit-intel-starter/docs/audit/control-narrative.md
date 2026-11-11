@@ -61,10 +61,17 @@ automated rule flagged.
 - **Service accounts and privileged entitlements:** assigned to the
   application owner named in the application-owner reference map, because
   a line manager is not positioned to evaluate privileged technical access.
-- **Self-review prevention:** if the assigned reviewer is the account
-  holder (for example, a manager reviewing their own account), the item is
-  escalated to that reviewer's own manager, and the escalation is logged.
-  No reviewer certifies their own access.
+- **Self-review prevention:** a well-formed org chart never makes an
+  identity its own manager, so self-review can only arise from a defective
+  HRIS record: a `manager` field that points at the account holder, or no
+  manager at all. In that case "the reviewer's own manager" is the account
+  holder again, so the item is instead escalated to the control's
+  configured `escalation_reviewer` (the control owner, set in
+  `config/controls/uar_quarterly.yaml`, versioned and hashed with the
+  control). The escalation and its reason (`self_review` or
+  `no_manager`) are recorded on the item in `review_population.csv`. No
+  reviewer certifies their own access. (Revised in PLAN.md T1.14.5 to
+  match the engine; see `AUDIT_REVIEW.md` M-03.)
 
 ## Investigation Criteria
 
@@ -98,16 +105,33 @@ not in this narrative or in engine code (CLAUDE.md rule 8).
   a later extract (P2) within the control-owner-defined SLA, illustratively
   5 business days, recorded as `remediation_sla_days`. A revoke still
   present in the P2 extract after the SLA is an open remediation exception.
+  Phase 1 applies `remediation_sla_days` as **calendar** days, the
+  conservative reading (an earlier deadline flags more, never fewer), and
+  evaluates it at a derived date (review window end + SLA + 1 day) because
+  the P2 extract date is not yet recorded (`limitations.md`, AUDIT_REVIEW
+  L-01).
 - **Escalation of non-response:** a reviewer with no decision recorded by
   the window end is logged as non-response and escalated to the control
   owner; the item remains open until decided.
 
 ## Evidence Retained
 
-Each run retains, under `runs/<run_id>/`: source snapshots, `manifest.json`
-(hashes, code identity, control totals), `run_log.jsonl`, `exclusions.csv`,
-`match_report.csv`, `reconciliation.csv`, `flags.parquet`/`flags.csv`,
-`review_population.csv`, per-reviewer packets, ingested decisions,
-`review_coverage.csv`, `remediation.csv`, `review_exceptions.csv`, and a
-final `evidence/` package with `EVIDENCE_INDEX.md` mapping every artifact
-to the control attributes it supports (`docs/audit/attribute-matrix.md`).
+The control operates as two runs, both retained under `runs/<run_id>/`:
+
+- **Prepare** (`auditintel review prepare`): source snapshots, copies of
+  every input (config, mappings, reference data with approval sidecars,
+  control-total files) under `inputs/`, `manifest.json` (hashes of every
+  file, code identity, control totals), `run_log.jsonl`, `exclusions.csv`,
+  `match_report.csv`, `reconciliation.csv`, `flags.parquet`/`flags.csv`,
+  `review_population.csv`, and one packet per reviewer under
+  `review_packets/`, each row citing the review population's SHA-256.
+- **Ingest** (`auditintel review ingest`): the same, rebuilt from the same
+  inputs, plus the decision file as received (`inputs/decisions.csv`),
+  accepted only if every decision cites the same population SHA-256; the
+  follow-up extract snapshots; `review_coverage.csv`,
+  `review_exceptions.csv` and `remediation.csv`.
+
+`auditintel package` writes the evidence package beside the run, in
+`packages/<run_id>/evidence/` (a run directory is immutable), with
+`EVIDENCE_INDEX.md` mapping every artifact to the control attributes it
+supports (`docs/audit/attribute-matrix.md`).

@@ -8,8 +8,10 @@ self-review cannot arise from normal hierarchy data -- it can only arise
 from a data-integrity defect (a self-referential `manager` field) or a
 missing manager entirely. Both are "no sound reviewer available," not
 "guess one anyway": this module never assigns an account holder to
-review their own account, even transiently, and always escalates to a
-named fallback instead (CLAUDE.md rule 6).
+review their own account, even transiently, and always escalates to the
+control's configured `escalation_reviewer` instead (CLAUDE.md rule 6).
+Who that is, is a control-owner decision held in the control config, not
+in this module (CLAUDE.md rule 8).
 """
 
 from __future__ import annotations
@@ -19,12 +21,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from auditintel.model import Account, Identity
-
-FALLBACK_REVIEWER_EMAIL = "control-owner@example.com"
-"""Used only when no manager-based assignment is sound: no manager on
-file, or a self-referential manager record. Not a real mailbox -- a
-placeholder naming the escalation path, consistent with CLAUDE.md rule 3
-(synthetic-only data, @example.com)."""
 
 
 def load_application_owner_map(path: Path) -> dict[str, str]:
@@ -46,13 +42,15 @@ def assign_reviewer(
     identity: Identity | None,
     is_privileged: bool,
     application_owner_map: dict[str, str],
+    escalation_reviewer: str,
 ) -> ReviewerAssignment:
     """One account's reviewer, per `docs/audit/control-narrative.md`:
     privileged entitlements and service accounts go to the application
     owner; everything else goes to the account holder's manager of
     record, unless that assignment is unsound (no manager, or a
-    self-referential one), in which case it escalates to a named
-    fallback and is logged as such.
+    self-referential one), in which case it escalates to the control's
+    configured `escalation_reviewer` (PLAN.md T1.14.5) and is logged as
+    such.
     """
     if is_privileged or account.account_type == "service" or identity is None:
         return ReviewerAssignment(
@@ -65,7 +63,7 @@ def assign_reviewer(
     manager_id = identity.manager
     if manager_id is None:
         return ReviewerAssignment(
-            reviewer=FALLBACK_REVIEWER_EMAIL,
+            reviewer=escalation_reviewer,
             escalated=True,
             escalation_reason="no_manager",
             original_reviewer=None,
@@ -74,9 +72,9 @@ def assign_reviewer(
         # Self-review: the account holder's own manager field points to
         # themself. There is no sound further escalation to derive from
         # this record (it is self-referential by definition), so this
-        # escalates to the named fallback rather than guessing.
+        # escalates to the configured escalation reviewer rather than guessing.
         return ReviewerAssignment(
-            reviewer=FALLBACK_REVIEWER_EMAIL,
+            reviewer=escalation_reviewer,
             escalated=True,
             escalation_reason="self_review",
             original_reviewer=manager_id,

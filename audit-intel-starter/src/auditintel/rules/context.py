@@ -29,6 +29,11 @@ class RuleContext:
     entitlements_p0: dict[tuple[str, str], list[Entitlement]]
     service_register: frozenset[tuple[str, str]]
     department_entitlement_map: dict[str, frozenset[str]]
+    entitlement_systems: frozenset[str]
+    """Systems whose entitlement export the control config declares
+    (`entitlements:` on the population). R003-R005 evaluate only these:
+    the scope is control configuration, not a system name in rule code
+    (PLAN.md T1.14.2)."""
 
 
 def load_service_account_register(path: Path) -> frozenset[tuple[str, str]]:
@@ -84,6 +89,7 @@ def build_rule_context(
     privileged_catalog: frozenset[tuple[str, str]],
     service_register: frozenset[tuple[str, str]],
     department_entitlement_map: dict[str, frozenset[str]],
+    entitlement_systems: frozenset[str],
 ) -> RuleContext:
     return RuleContext(
         as_of_date=as_of_date,
@@ -95,6 +101,7 @@ def build_rule_context(
         entitlements_p0=_group_by_account(enrich_privileged(entitlements_p0, privileged_catalog)),
         service_register=service_register,
         department_entitlement_map=department_entitlement_map,
+        entitlement_systems=entitlement_systems,
     )
 
 

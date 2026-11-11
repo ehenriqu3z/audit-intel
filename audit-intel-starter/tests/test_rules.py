@@ -54,6 +54,7 @@ def _context(
     service_register: set[tuple[str, str]] | None = None,
     department_map: dict[str, set[str]] | None = None,
     dormant_days: int = DORMANT_DAYS,
+    entitlement_systems: frozenset[str] = frozenset({"erp"}),
 ) -> RuleContext:
     return build_rule_context(
         as_of_date=AS_OF_DATE,
@@ -66,6 +67,7 @@ def _context(
         privileged_catalog=frozenset(privileged or set()),
         service_register=frozenset(service_register or set()),
         department_entitlement_map={k: frozenset(v) for k, v in (department_map or {}).items()},
+        entitlement_systems=entitlement_systems,
     )
 
 
@@ -223,6 +225,25 @@ def test_r003_is_scoped_to_erp_only() -> None:
         privileged={("directory", "Domain Admins")},
     )
     assert r003_privileged_and_dormant(context) == []
+
+
+def test_r003_scope_follows_the_configured_entitlement_systems() -> None:
+    """The same directory account flags once the control config declares
+    an entitlement export for that system: scope is configuration, not a
+    system name in rule code (PLAN.md T1.14.2)."""
+    from datetime import timedelta
+
+    context = _context(
+        identities=[_identity("e1")],
+        accounts=[_account("directory", "D1", "e1", last_login=AS_OF_DATE - timedelta(days=9999))],
+        match_records=[MatchRecord("directory", "D1", "e1", "matched", "e1")],
+        entitlements_p1=[
+            Entitlement(system="directory", account_id="D1", entitlement="Domain Admins")
+        ],
+        privileged={("directory", "Domain Admins")},
+        entitlement_systems=frozenset({"directory"}),
+    )
+    assert [f.account_id for f in r003_privileged_and_dormant(context)] == ["D1"]
 
 
 # --- R004: mover retaining old-department entitlement -----------------------------

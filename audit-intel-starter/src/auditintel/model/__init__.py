@@ -5,6 +5,7 @@ from auditintel.model.account import Account, AccountStatus, AccountType
 from auditintel.model.control_config import (
     KNOWN_RULE_PACKS,
     ControlConfig,
+    EntitlementSourceConfig,
     PopulationConfig,
     ReferenceDataPaths,
     ScopingFilter,
@@ -28,6 +29,7 @@ __all__ = [
     "Entitlement",
     "Identity",
     "IdentityStatus",
+    "EntitlementSourceConfig",
     "PopulationConfig",
     "ReferenceDataMetadata",
     "ReferenceDataPaths",

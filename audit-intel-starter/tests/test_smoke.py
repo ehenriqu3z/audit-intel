@@ -29,22 +29,27 @@ def test_cli_help_lists_all_five_commands() -> None:
         assert command in result.output
 
 
-def test_stub_commands_raise_not_implemented() -> None:
-    """The not-yet-built commands fail loudly rather than pretending to work.
+def test_no_cli_command_is_a_stub() -> None:
+    """Every lifecycle command is real (the last stubs, `review prepare` and
+    `review ingest`, were built in PLAN.md T1.14.1), so none may still
+    raise NotImplementedError: a stub left in place could be mistaken for
+    a command that ran. Replaces the T1.1 check that stubs *did* raise,
+    which has nothing left to check."""
+    import ast
+    import inspect
 
-    Fail-closed per CLAUDE.md rule 6: an unbuilt command must error, not
-    silently succeed, so no one mistakes scaffolding for evidence.
-    `generate` and `run` are excluded here -- both are real now (PLAN.md
-    T1.4 and the CLI-wiring that landed alongside T1.10/T1.11) and are
-    covered by `tests/test_synthetic_generator.py` and
-    `tests/test_run_control.py` instead.
-    """
-    for args in (["review", "prepare"], ["verify", "x"], ["package", "x"]):
-        result = runner.invoke(app, args)
-        assert result.exit_code != 0, f"{args} unexpectedly succeeded"
-        assert isinstance(
-            result.exception, NotImplementedError
-        ), f"{args} raised {result.exception!r}"
+    import auditintel.cli as cli
+
+    tree = ast.parse(inspect.getsource(cli))
+    raised = [
+        node.lineno for node in ast.walk(tree)
+        if isinstance(node, ast.Raise) and "NotImplementedError" in ast.dump(node)
+    ]
+    assert not raised, f"cli.py still raises NotImplementedError at lines {raised}"
+    for args in (
+        ["review", "--help"], ["review", "prepare", "--help"], ["review", "ingest", "--help"]
+    ):
+        assert runner.invoke(app, args).exit_code == 0, args
 
 
 def test_run_command_fails_closed_on_a_bad_control_path() -> None:

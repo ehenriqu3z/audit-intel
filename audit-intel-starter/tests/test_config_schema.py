@@ -95,3 +95,14 @@ def test_reference_data_past_effective_through_is_rejected() -> None:
     metadata = load_reference_data_metadata(REFERENCE_FIXTURES / "stale_register.csv")
     with pytest.raises(ValueError, match="stale"):
         ensure_reference_data_effective(metadata, as_of_date=date(2026, 3, 31))
+
+
+def test_reference_data_approved_after_as_of_date_is_rejected() -> None:
+    """Approval granted after the period it is used for is not approval
+    that was in force when the population was determined."""
+    metadata = load_reference_data_metadata(
+        REPO_ROOT / "config" / "reference" / "privileged_entitlement_catalog.csv"
+    )
+    with pytest.raises(ValueError, match="not yet approved"):
+        ensure_reference_data_effective(metadata, as_of_date=date(2026, 1, 14))
+    ensure_reference_data_effective(metadata, as_of_date=metadata.approved_on)  # boundary passes
