@@ -6,13 +6,18 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 
 | Phase | Name | Gate |
 | --- | --- | --- |
-| 1 | Audit-grade deterministic engine on synthetic data | **OPEN** |
-| 2 | Local MCP review server (read-only) | CLOSED |
-| 3 | Eval harness for the AI layer | CLOSED |
-| 4 | First real API connector (test tenant) | CLOSED |
-| 5 | Drafting tools and human release | CLOSED |
-| 6 | Second control type (prove control-agnostic) | CLOSED |
-| 7 | Package, deploy and enforce ITGCs in a sandbox cloud | CLOSED |
+| 1 | Audit-grade deterministic engine on synthetic data | DONE |
+| 2 | Client customization | **OPEN** |
+| 3 | First real API connector (Fastrics sandbox) | CLOSED |
+| 4 | Review delivery adapter (Excel / SharePoint) | CLOSED |
+| 5 | Local MCP review server (read-only), ready for demo | CLOSED |
+| 6 | Client-hosted package and enforced ITGCs | CLOSED |
+
+**Roadmap decisions (Eddie, 2026-11-11):**
+- **Client-ready UAR first.** Every phase must move toward "run a real client's quarterly UAR and hand the auditor the evidence package." The old eval-harness, drafting, second-control and SoD phases are parked (see "Parked") until a client or deal needs them.
+- **MCP before the demo.** The read-only MCP server (Phase 5) comes before packaging and deployment.
+- **Client-hosted.** The engine runs inside each client's environment, with the client's service accounts and secrets in the client's vault. Fastrics never holds client credentials or data. Development and demos run in a **Fastrics sandbox** (Fastrics-licensed Microsoft 365 / SharePoint / Entra demo environment) loaded with synthetic data only.
+- **First real target system:** TBD. Phase 3 develops against the Fastrics sandbox until a client system is chosen.
 
 ---
 
@@ -279,29 +284,107 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 
 ---
 
+## Phase 2: Client customization
+
+**Goal:** a second client's UAR variant runs on the same code through config and reference data only, and the evidence shows exactly how it differs. (In `docs/learning/00-map.md` terms: the Engine plus config; no new boxes.)
+
+**Phase exit test (all must hold):**
+1. A client-variant config (different decision labels, business-unit reviewer routing, an overridden threshold, a disabled rule with rationale) runs `review prepare`, `review ingest`, `verify` and `package` end to end.
+2. `uar_core` on the standard config still matches the answer key exactly, and DuckDB re-performance agrees under both configs.
+3. Every customization appears in the manifest and the evidence index.
+4. Faults fail closed: an unknown rule setting, a rule disabled without rationale, a decision label not in the configured list, and a routing field missing from the owner map.
+5. A run written before this phase and a run written after both `verify` PASS.
+6. `pytest -q` and `ruff check .` are clean, and every task has a learning doc.
+
+### T2.1 Manifest schema version
+- **Status:** TODO | **Attempts:** 0 | **Depends on:** none
+- **Build:**
+  - Add `schema_version` to `manifest.json`.
+  - Keep each published manifest schema; `verify` validates a run against the schema version it was written with.
+  - (Raised in `PHASE1_REPORT.md`: runs written by older engine versions currently fail verify on schema alone. The MCP server in Phase 5 will read runs from many engine versions.)
+- **Done when:** exit test 5 holds; a manifest with an unknown `schema_version` fails verify with a clear reason.
+- **Learning doc:** `16-versioned-evidence.md` covers why evidence must stay verifiable after the code that wrote it has changed.
+
+### T2.2 Pluggable rule packs
+- **Status:** TODO | **Attempts:** 0 | **Depends on:** T2.1
+- **Build:**
+  - A `RulePack` contract: name, version, a pydantic settings model, the reference data it needs, and its rule registry.
+  - A pack registry; `KNOWN_RULE_PACKS` is derived from it, not hand-maintained.
+  - `rules/pipeline.py` looks the pack up by name. It no longer imports `uar_core` directly or reads any setting (such as `dormant_days`) by name.
+  - Reference-data paths in the control config are validated against the keys the pack declares (missing or extra key fails config).
+  - Port `uar_core` onto the contract with no logic change.
+- **Done when:**
+  - `uar_core` flags are unchanged and still match the answer key.
+  - A misspelled setting (for example `dormant_dayz`) fails config validation.
+  - A tiny test-only pack runs end to end with no edits to `engine/`, `evidence/` or `review/`.
+- **Learning doc:** `17-rule-packs-as-plugins.md` covers plugin contracts, why settings get their own schema, and how this keeps change control small.
+
+### T2.3 Client customization layer
+- **Status:** TODO | **Attempts:** 0 | **Depends on:** T2.2
+- **Build:**
+  - Per-rule settings in the control config, for example `rules: {R003: {enabled: true, params: {dormant_days: 60}}}`. Disabling a rule requires a written rationale (like a scoping filter) and is listed in the manifest and evidence index.
+  - Decision labels in config, each mapped to a fixed outcome (`keep`, `remove`, `change`) that remediation and coverage logic use. Replaces the hardcoded `{"retain", "revoke", "modify"}` in `review/decisions.py`.
+  - Reviewer routing as an ordered list of strategies in config (for example: application owner if privileged or service; owner of a configured field such as business unit, via an approved reference map; manager; escalation reviewer). Self-review prevention applies after every strategy.
+  - A sample client-variant config under `config/controls/` and its synthetic decision file.
+  - DuckDB re-performance reads the same settings, labels and routing from the run's `inputs/`.
+- **Done when:** exit tests 1-4 hold; no decision label or routing field literal remains in `review/` (static test).
+- **Learning doc:** `18-customizing-a-control-without-forking-the-engine.md` covers the five levels of customization (settings, wording and routing, rule selection, reference data, new logic) and why tweaks are data, not forks.
+
+### T2.4 Entitlement model v2 (design note only)
+- **Status:** TODO | **Attempts:** 0 | **Depends on:** none
+- **Build:** `docs/design/entitlement-model-v2.md` describing how roles, groups, permissions and inheritance would extend the common model, and exactly what a connector must emit so Phase 3 does not block that later. **No code changes.** Record it as `BLOCKED` pending Eddie's review once written (a design decision, not a test failure).
+- **Done when:** the note exists and covers: the new entities, grant records, how flat entitlements remain a valid special case, how effective access would be derived and re-performed, and what Phase 3's connector should emit. Eddie accepts it.
+- **Learning doc:** none (design note only).
+
+### T2.5 Phase 2 wrap-up
+- **Status:** TODO | **Attempts:** 0 | **Depends on:** T2.1-T2.4
+- **Build:** update the RCM (new risks: rule disabled without approval, client config drift, wrong routing), attribute matrix, test program and `limitations.md`; `PHASE2_REPORT.md` with exit-test command output.
+- **Done when:** every exit-test criterion holds. Then write `PHASE_COMPLETE`.
+- **Learning doc:** `19-phase-2-recap.md`.
+
+---
+
 ## Later phases (CLOSED: do not start)
 
-**Phase 2: Local MCP review server.**
-- *Goal:* read-only tools over `runs/`.
-- *Exit test:* no tool can write evidence; every tool response cites fields and run IDs; Eddie connects it to Claude Desktop.
+**Environment for Phases 3-6:** a Fastrics sandbox (Fastrics-licensed Microsoft 365 / SharePoint / Entra demo environment) holding synthetic data only. Before Phase 3 opens, Eddie amends `CLAUDE.md` rules 3 and 10 to allow network calls to that sandbox. Tenant IDs, client secrets and site URLs live in `.env` (gitignored) and are never committed or written into evidence.
 
-**Phase 3: Eval harness.**
-- *Goal:* score AI explanations against the answer keys.
-- *Exit test:* uncited claims are rejected, and corrupted manifests are caught. Every prompt, model and output is logged as evidence.
-- *Needs from Eddie:* an API key in `.env`, never committed.
+**Phase 3: First real API connector.**
+- *Goal:* a Microsoft Graph connector (Entra users and group memberships) against the Fastrics sandbox, emitting the common model as agreed in `docs/design/entitlement-model-v2.md`. The first client target system is TBD.
+- *Exit test:* the extraction request and parameters are logged as IPE; the control total comes from an independent endpoint; nothing downstream of the connector changes; the connector authenticates with an app registration scoped read-only, as a client would deploy it.
+- *Needs from Eddie:* a sandbox app registration and its credentials in `.env`, loaded with synthetic users.
 
-**Phase 4: Real API connector.**
-- *Goal:* a Microsoft Graph connector against a test tenant.
-- *Exit test:* the extraction request and parameters are logged as IPE, the control total comes from an independent endpoint, and nothing downstream changes.
+**Phase 4: Review delivery adapter (Excel / SharePoint).**
+- *Goal:* one Excel workbook per reviewer (locked data columns, a decision dropdown built from the configured labels, a hidden metadata sheet with run ID, population SHA-256 and row hashes), published to a Fastrics sandbox SharePoint site via Microsoft Graph and read back into the existing `review ingest` path.
+- *Exit test:* an edited locked cell, an off-list decision or a missing decision fails closed on read-back; republishing never overwrites a returned decision; the latest SharePoint version is the one read; the population-hash binding from T1.14.1 is unchanged underneath.
+- *Needs from Eddie:* a sandbox SharePoint site and an app registration scoped to that one site.
 
-**Phase 5: Drafting and release.**
-- *Goal:* AI drafts saved as `pending_release`.
-- *Exit test:* only the human release command can release a draft, and the release is logged with identity.
+**Phase 5: Local MCP review server (read-only), ready for demo.**
+- *Goal:* read-only MCP tools over `runs/`, connected to Claude Desktop, demonstrable on a sandbox run end to end.
+- *Exit test:*
+  - Tools serve only runs that `verify` PASS, and every response cites `run_id`, fields and the artifact SHA-256.
+  - Tools read the run directory, never the working tree.
+  - No tool can write evidence, enforced by an architecture test that the MCP package imports nothing that writes under `runs/`.
+  - A tool answers "which packets were these decisions made against?" from `decisions_bound_to`.
+  - Eddie connects it to Claude Desktop and runs a scripted demo.
 
-**Phase 6: Second control type.**
-- *Goal:* a change-management control (tickets compared with deployments) on the same engine.
-- *Exit test:* no changes to `engine/` or `evidence/`.
+**Phase 6: Client-hosted package and enforced ITGCs.**
+- *Goal:* an installable package (container or VM image) that runs inside a client's environment: read-only service accounts per source, secrets from the client's vault, outbound-only network, scheduled runs, object-lock (immutable) evidence storage, role-based access to config, runs and commands, and a release gate for engine updates. Proven first in the Fastrics sandbox as if it were a client.
+- *Exit test:* a scheduled `production`-classified run in the sandbox produces a verified, immutable evidence package, and a fresh install from the package reproduces it with no Fastrics-held credentials.
 
-**Phase 7: Deploy and enforce ITGCs.**
-- *Goal:* a container plus a scheduler in a sandbox cloud, with object-lock storage and role-based access to config, runs and the release command, and a CI release gate.
-- *Exit test:* a scheduled production run produces a verified, immutable evidence package.
+---
+
+## Parked (unscheduled)
+
+Kept so the reasoning is not lost. None of these is planned; each is scheduled only when its trigger happens.
+
+| Item | Trigger to schedule it |
+| --- | --- |
+| Eval harness for the AI layer (scores AI explanations against answer keys; logs every prompt, model and output) | The MCP server is in real use with clients |
+| Drafting tools and human release (AI drafts saved as `pending_release`) | After the eval harness |
+| Second control type: JML / terminations (preferred over change management; reuses existing connectors) | A client asks for it |
+| Effective-access resolution (roles, nested groups) | A system whose access only makes sense through inheritance, or SoD sold |
+| Cross-system identity resolution (one person, many accounts, governed alias map) | JML or cross-system SoD sold |
+| Finding history across runs (new / recurring / resolved) | A real client's second quarter, or SoD |
+| Mitigations / accepted-exceptions register | SoD sold |
+| SoD rule pack (single system, about 20-30 rules, conflict matrix as approved reference data) | SoD sold; needs target system, rule set and matrix approver |
+| Change-management control (tickets vs. deployments) | A client asks for it |

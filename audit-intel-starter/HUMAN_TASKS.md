@@ -15,7 +15,14 @@ First-time setup is in `GETTING_STARTED.md`.
 - [ ] Answer the five "Decisions needed from Eddie" in `PHASE1_REPORT.md` (scoping filters, SLA basis, a tagged production run, independent review, Phase 2 gate).
 - [ ] Read `PHASE1_REPORT.md` and `docs/audit/AUDIT_REVIEW.md`, and run the exit test yourself.
 - [ ] Ideally, have someone on Fastrics' IT audit side review `AUDIT_REVIEW.md` independently.
-- [ ] Decide whether to open the Phase 2 gate.
+- [x] Decide whether to open the Phase 2 gate. Opened by Eddie, 2026-11-11 (Phase 2 is now client customization).
+- [x] Roadmap reordered (2026-11-11): client-ready UAR first, MCP before the demo, client-hosted with a Fastrics sandbox for development and demos. Recorded at the top of `PLAN.md`.
+
+## Before Phase 3 (real connector)
+- [ ] Choose the first real target system (currently TBD).
+- [ ] Set up the Fastrics sandbox: synthetic users in Entra, a SharePoint site, and a read-only app registration. Put its values in `.env` only.
+- [ ] Amend `CLAUDE.md` rules 3 and 10 to allow network calls to the sandbox (and only the sandbox) before opening the Phase 3 gate.
+- [ ] Review and accept `docs/design/entitlement-model-v2.md` (written in T2.4).
 
 ## Escalations: blocking
 _Claude Code adds items here and writes `BLOCKED` to `.loop/status`._

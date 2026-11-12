@@ -3,6 +3,9 @@
 One doc per completed task. Each is 300-700 words and ends with what an
 external auditor would ask, and whether we've answered it yet.
 
+**Start here:** [00-map.md](00-map.md) sorts every folder into Data in,
+the Engine, or Results out.
+
 | # | Doc | Task | Covers |
 | --- | --- | --- | --- |
 | 01 | [01-project-structure.md](01-project-structure.md) | T1.1 | Packages, editable installs, lock files, why a pinned environment matters for re-performance |
