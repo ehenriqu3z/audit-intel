@@ -913,3 +913,201 @@ Eddie, not a remediation.
 is Eddie's to open.
 
 ---
+
+## 2026-11-11 - T2.1 Manifest schema version - ATTEMPT 1 (not done: tests could not run)
+
+**What was built (complete, untested):**
+- `src/auditintel/evidence/manifest.py`: `Manifest.schema_version`
+  (required, `Literal["2"]`); `MANIFEST_SCHEMA_VERSION = "2"`,
+  `PRE_VERSIONING_SCHEMA_VERSION = "1"`, `PUBLISHED_SCHEMA_VERSIONS`;
+  `manifest_schema_path(version)` (refuses unpublished versions);
+  `declared_schema_version(manifest)` (no key → `"1"`; anything not a
+  published version string → reason to FAIL).
+- `src/auditintel/evidence/manifest_schemas/manifest.v1.schema.json`:
+  the Phase 1 `manifest.schema.json`, moved byte for byte (`cmp`
+  identical). `manifest.v2.schema.json`: v1 plus `schema_version`.
+  Checked equal to `Manifest.model_json_schema()` under base Python's
+  pydantic 2.12.5 (the lock pins 2.14.3; the drift test re-checks it
+  under the lock).
+- `src/auditintel/evidence/manifest.schema.json`: deleted (moved, above).
+- `src/auditintel/evidence/verify.py`: validates against the run's own
+  schema version; an unknown version is a single clear FAIL. The checks
+  line now reads `manifest schema (version N)`.
+- `src/auditintel/evidence/run.py`: writes `schema_version`.
+- `src/auditintel/evidence/__init__.py`: exports the new names.
+- `src/auditintel/evidence/package.py`: the evidence index shows the
+  manifest schema version, and the re-perform text names the versioned file.
+- `pyproject.toml`: package-data now `evidence/manifest_schemas/*.json`.
+- `.gitattributes` (new): `tests/fixtures/legacy_runs/** -text`.
+- `tests/fixtures/legacy_runs/UAR-Q_20261111T161605190441Z/` (new): a
+  frozen pre-Phase-2 ingest run, copied unchanged from `runs/`. The T1.15
+  handoff records that it verified PASS on the final Phase 1 code.
+  Synthetic data only; checked that no email domain other than
+  `@example.com` is present.
+- `tests/test_manifest_versions.py` (new): the v1 schema hash is pinned
+  (LF-normalized); the current schema matches the model; constants agree
+  with the `Literal`; exit test 5 (the legacy run verifies as v1, and a
+  new run declares and verifies as v2); unknown `"3"` and `2` fail with an
+  exact message; a declared `"1"` and a v1 manifest missing a field
+  both fail strictly.
+- `docs/learning/06-...md`, `docs/learning/11-...md`: schema path references updated.
+- `PLAN.md` (T2.1 IN_PROGRESS, Attempts 1), `HUMAN_TASKS.md` (blocking
+  escalation, three assumptions).
+
+**What failed:** `pytest -q` could not run. On PATH, `pytest` is the base
+Python 3.13: `No module named 'auditintel'`, then with `-o pythonpath=src`,
+`No module named 'duckdb'`. `.venv\python.exe` needs approval, which the
+non-interactive loop cannot give. `ruff check .` passed, but with the ruff
+on PATH, not the locked one.
+
+**Next approach:** once the loop runs inside `.venv` (see `HUMAN_TASKS.md`),
+run `pytest -q` and `ruff check .`. Fix anything that fails, then write
+`docs/learning/16-versioned-evidence.md` and update the attribute matrix
+(A13/A14 verify rows) and the `00-index.md`.
+
+**Trade-off recorded:** I chose a committed copy of a real Phase 1 run
+over stripping `schema_version` from a freshly written run. The copy
+costs ~270 KB in the repo, but it is the only honest proof that evidence
+written by *older code* still verifies. A stripped new run would prove
+only that the new code reads its own output.
+
+---
+
+## 2026-11-11 - T2.1 Manifest schema version - ATTEMPT 2 (not done: tests still could not run)
+
+**What failed:** the same environment block as attempt 1. On PATH,
+`python`, `pytest` and `ruff` are still the Windows Store Python 3.13
+(`import auditintel` fails), so the venv was not active when the loop
+started. Calling `.venv/python.exe -m pytest -q` directly still needs an
+approval that the non-interactive loop can't give. `ruff check .` passes
+(PATH ruff, not the locked one).
+
+**What I did not do:** change any code. Attempt 1's T2.1 code is
+unchanged and still untested. I also did not install anything into the
+base Python (see the attempt 1 reasoning).
+
+**Files modified:** `PLAN.md` (T2.1 Attempts 2), `PROGRESS.md`,
+`HUMAN_TASKS.md` (escalation updated).
+
+**Next approach:** unchanged. Once `pytest` resolves to `.venv` (or
+`Bash(.venv/python.exe *)` is allowed), run the suite, fix any failures,
+then write `docs/learning/16-versioned-evidence.md` and update the
+attribute matrix and `00-index.md`. Note: if a third attempt also fails
+on environment, T2.1 becomes `BLOCKED` under the 3-attempt rule, even
+though the code itself has never been shown to fail.
+
+---
+
+## 2026-11-12 - T2.1 Manifest schema version - DONE (attempt 3)
+
+**Result:** done. The loop now runs inside `.venv` (Eddie's `run_loop`
+PATH fix and preflight; see the resolved escalation in `HUMAN_TASKS.md`).
+`python`, `pytest` and `ruff` resolve to `.venv` (Python 3.12.16).
+`pytest -q`: 240 passed. `ruff check .`: clean. No code changed in this
+attempt. Attempt 1's code passed as written.
+
+**Done-when checks:**
+- Exit test 5: `auditintel verify tests/fixtures/legacy_runs/UAR-Q_20261111T161605190441Z`
+  prints `PASS` and `checked: manifest schema (version 1)`.
+  `test_run_written_before_this_phase_verifies` and
+  `test_run_written_now_declares_and_verifies_current_version` pass.
+- Unknown version: `test_unknown_schema_version_fails_verify_with_a_clear_reason`
+  (`"3"` and the number `2`) passes with the exact message.
+- Extra check: `manifest.v1.schema.json`, LF-normalized, hashes to
+  `107e0ef6...6e60`. That equals `manifest.schema.json` at commit
+  `780acc6` and the pinned value in the test, so the v1 schema really is
+  the Phase 1 one.
+
+**Files created or modified (this attempt):**
+- `docs/learning/16-versioned-evidence.md` (new).
+- `docs/learning/00-index.md`: row 16.
+- `docs/audit/attribute-matrix.md`: A13 now also claims a run stays
+  verifiable against its own schema version and that an unknown version
+  fails, and it cites four `tests/test_manifest_versions.py` tests.
+- `PLAN.md`: T2.1 DONE, Attempts 3.
+- `PROGRESS.md`: this entry.
+
+**Note on attempts:** attempts 1 and 2 failed only because the loop ran
+outside `.venv`, not because of a code failure. The count stays at 3
+because the rule counts attempts, not causes.
+
+---
+
+## 2026-11-12 - T2.2 Pluggable rule packs - DONE (attempt 1)
+
+**Result:** done. `pytest -q`: 261 passed (240 before, 21 new).
+`ruff check .`: clean. Both inside `.venv` (Python 3.12.16).
+
+**What changed:**
+- New `RulePack` contract (`rules/pack.py`): name, version, a pydantic
+  settings model (must be `extra="forbid"`), declared reference-data keys,
+  rule registry, and a context builder. `evaluate` runs rules in rule-ID
+  order and fails closed if a flag names another rule or version.
+- New registry (`rules/registry.py`): `KNOWN_RULE_PACKS` is a live view
+  of it; duplicate names are refused; `uar_core` registers at import.
+- `uar_core` ported with no logic change: `UarCoreSettings`
+  (`dormant_days`, strict int >= 1), `UAR_CORE_REFERENCE_DATA`,
+  `build_uar_core_context`, `UAR_CORE`. The R001-R005 functions are
+  untouched.
+- `rules/pipeline.py` looks the pack up by name; it no longer imports
+  `uar_core` or reads `dormant_days`. `engine/run_control.py` takes the
+  pack name and version for the manifest from the registry.
+- `ControlConfig`: `rule_pack` checked against the registry;
+  `rule_pack_version` must match; `rule_params` validated by the pack's
+  settings model; `reference_data` is now `dict[str, str]` whose keys must
+  equal pack keys plus `REVIEW_REFERENCE_DATA`; file names must be unique.
+- `evidence/run.py` and `review/pipeline.py` read reference data by key
+  instead of fixed attributes. No manifest shape change (the manifest
+  already stored reference data as a name-keyed map).
+
+**Done-when checks:**
+- `uar_core` flags unchanged and equal to the answer key:
+  `test_uar_core_via_the_contract_equals_the_phase_1_evaluation` (pack
+  path == direct `evaluate_all` path, including `inputs`), plus the
+  existing `test_end_to_end_flags_exactly_equal_the_answer_key` and the
+  prepare/ingest run test (16 flags, verify PASS, DuckDB re-performance
+  agrees).
+- Misspelled setting fails config validation:
+  `test_misspelled_setting_fails_loading_the_config_file` and the
+  parametrized `test_invalid_uar_core_settings_fail_config_validation`.
+- Tiny test-only pack end to end with no edits to `engine/`, `evidence/`
+  or `review/`: `test_a_test_only_pack_runs_end_to_end` (pack defined
+  only in the test file; run PASSED; verify FAILs naming the missing
+  re-performance, by design; see "Assumptions made").
+
+**Test change explained (rule 7):** `tests/test_config_schema.py::
+test_reference_data_with_full_approval_metadata_is_accepted` used
+attribute access on the removed `ReferenceDataPaths`. It now asserts the
+four keys are present and checks every configured file, which covers the
+same four files and any added later. Not weakened.
+
+**Files created or modified:**
+- `src/auditintel/rules/pack.py` (new)
+- `src/auditintel/rules/registry.py` (new)
+- `src/auditintel/rules/uar_core.py`
+- `src/auditintel/rules/pipeline.py`
+- `src/auditintel/rules/__init__.py`
+- `src/auditintel/model/control_config.py`
+- `src/auditintel/model/__init__.py`
+- `src/auditintel/engine/run_control.py`
+- `src/auditintel/evidence/run.py` (also changed by uncommitted T2.1)
+- `src/auditintel/review/pipeline.py`
+- `tests/test_rule_packs.py` (new)
+- `tests/test_config_schema.py`
+- `docs/audit/attribute-matrix.md` (A04 widened, five new test refs)
+- `docs/audit/rule-specifications.md` (pack contract and `dormant_days`
+  validation)
+- `docs/learning/17-rule-packs-as-plugins.md` (new)
+- `docs/learning/00-index.md` (row 17)
+- `docs/learning/03-common-data-model-and-reference-data.md` (update
+  note answering its own open `KNOWN_RULE_PACKS` question)
+- `PLAN.md` (T2.2 DONE), `HUMAN_TASKS.md` (four assumptions),
+  `PROGRESS.md` (this entry)
+
+**Trade-off recorded:** the config validator imports the rule registry
+lazily (inside the validator), because rule packs import the common
+model and a top-level import would be circular. Auditability won over
+layering purity: config validation must consult the same registry the
+run uses, or the two could disagree.
+
+---

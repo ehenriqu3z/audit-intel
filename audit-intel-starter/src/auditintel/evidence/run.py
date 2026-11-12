@@ -24,12 +24,17 @@ from pydantic import BaseModel
 from auditintel.connectors import PullResult
 from auditintel.evidence.code_identity import compute_code_identity, run_classification
 from auditintel.evidence.manifest import (
+    MANIFEST_SCHEMA_VERSION,
     CodeIdentityRecord,
+    CustomizationEvidence,
+    DecisionLabelRecord,
+    DisabledRuleRecord,
     FlagsEvidence,
     Manifest,
     ReferenceDataHashes,
     ReviewIngestionEvidence,
     ReviewPopulationEvidence,
+    RoutingStepRecord,
     SourceEvidence,
 )
 from auditintel.evidence.run_log import RunLog
@@ -52,7 +57,37 @@ from auditintel.review import (
     write_review_population_csv,
     write_reviewer_packets,
 )
-from auditintel.rules import Flag, write_flags_csv, write_flags_parquet
+from auditintel.rules import Flag, get_rule_pack, write_flags_csv, write_flags_parquet
+
+
+def customization_evidence(config: ControlConfig) -> CustomizationEvidence:
+    """State every client customization the run applies (PLAN.md T2.3):
+    the effective rule settings, per-rule overrides, which rules ran and
+    which were disabled (with rationale), the decision labels and the
+    reviewer routing. Derived from the validated config, so it says exactly
+    what the run used."""
+    pack = get_rule_pack(config.rule_pack)
+    disabled = config.disabled_rules()
+    settings = pack.resolve_settings(
+        config.rule_params, config.rule_overrides(), disabled=frozenset(disabled)
+    )
+    return CustomizationEvidence(
+        rule_settings=settings.model_dump(mode="json"),
+        rule_overrides=config.rule_overrides(),
+        rules_enabled=sorted(set(pack.rules) - set(disabled)),
+        rules_disabled=[
+            DisabledRuleRecord(rule_id=rule_id, rationale=" ".join(rationale.split()))
+            for rule_id, rationale in sorted(disabled.items())
+        ],
+        decision_labels=[
+            DecisionLabelRecord(label=label.label, outcome=label.outcome)
+            for label in config.decision_labels
+        ],
+        reviewer_routing=[
+            RoutingStepRecord(strategy=step.strategy, field=step.field, reference=step.reference)
+            for step in config.reviewer_routing
+        ],
+    )
 
 
 def generate_run_id(control_id: str) -> str:
@@ -361,6 +396,7 @@ class RunContext:
     ) -> Manifest:
         code_identity = compute_code_identity(self.repo_root)
         manifest = Manifest(
+            schema_version=MANIFEST_SCHEMA_VERSION,
             run_id=self.run_id,
             control_id=self.control_config.control_id,
             control_version=self.control_config.control_version,
@@ -375,6 +411,7 @@ class RunContext:
             ),
             requirements_lock_sha256=_hash_file(self.repo_root / "requirements.lock"),
             python_version=platform.python_version(),
+            customization=customization_evidence(self.control_config),
             sources=self.sources,
             flags=self.flags_evidence,
             review_population=self.review_population_evidence,
@@ -410,13 +447,10 @@ class RunContext:
         return hashes
 
     def _reference_data_paths(self) -> tuple[tuple[str, str], ...]:
-        reference_data = self.control_config.reference_data
-        return (
-            ("service_account_register", reference_data.service_account_register),
-            ("privileged_catalog", reference_data.privileged_catalog),
-            ("department_entitlement_map", reference_data.department_entitlement_map),
-            ("application_owner_map", reference_data.application_owner_map),
-        )
+        """Every reference-data file the control config lists, by name,
+        sorted. The config has already checked the names against the rule
+        pack and the review stage (PLAN.md T2.2), so this names none."""
+        return tuple(sorted(self.control_config.reference_data.items()))
 
     def _reference_data_hashes(self) -> dict[str, ReferenceDataHashes]:
         hashes = {}

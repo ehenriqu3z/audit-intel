@@ -1,9 +1,29 @@
 """The run manifest (PLAN.md T1.6): one JSON file tying together every
 hash, every source, and the exact code and environment a run executed
-under. `manifest.schema.json` (generated from `Manifest` itself, see
-`generate_manifest_schema`) lets an auditor -- or `tests/test_manifest.py`
--- validate a manifest with a completely independent tool (`jsonschema`),
+under. The JSON Schema for the current version (generated from `Manifest`
+itself, see `generate_manifest_schema`) lets an auditor -- or the tests --
+validate a manifest with a completely independent tool (`jsonschema`),
 not just by re-parsing it with the same pydantic model that wrote it.
+
+Schema versions (PLAN.md T2.1). Evidence must stay verifiable after the
+code that wrote it has changed, so every published schema is kept,
+unchanged, under `manifest_schemas/manifest.v<N>.schema.json`, and
+`auditintel verify` validates a run against the version it was written
+with:
+
+- **Version 1** is the Phase 1 manifest. It predates the field, so a
+  manifest with *no* `schema_version` key is version 1. That is a rule,
+  not a fallback: the v1 schema forbids any property it does not list, so
+  only a manifest of exactly the Phase 1 shape passes it.
+- **Version 2** adds `schema_version` itself (required, `"2"`).
+- **Version 3** adds `customization` (required): the client-specific
+  settings the run applied -- effective rule settings, per-rule overrides,
+  enabled and disabled rules (with rationale), decision labels and
+  reviewer routing (PLAN.md T2.3).
+
+A declared version this engine has not published fails verify. A new
+version is published by bumping `MANIFEST_SCHEMA_VERSION`, writing the new
+schema file, and never editing an older one.
 """
 
 from __future__ import annotations
@@ -13,6 +33,19 @@ from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+MANIFEST_SCHEMA_VERSION = "3"
+"""The schema version this engine writes. Must equal the `Literal` on
+`Manifest.schema_version` (checked by a test)."""
+
+PRE_VERSIONING_SCHEMA_VERSION = "1"
+"""The version of a manifest that has no `schema_version` key (Phase 1)."""
+
+PUBLISHED_SCHEMA_VERSIONS: tuple[str, ...] = ("1", "2", "3")
+"""Every manifest schema version ever published, oldest first. Append
+only; each has a frozen file under `manifest_schemas/`."""
+
+MANIFEST_SCHEMAS_DIR = Path(__file__).resolve().parent / "manifest_schemas"
 
 
 class CodeIdentityRecord(BaseModel):
@@ -99,11 +132,54 @@ class ReviewIngestionEvidence(BaseModel):
     (PLAN.md T1.14.1)."""
 
 
+class DisabledRuleRecord(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    rule_id: str
+    rationale: str
+
+
+class DecisionLabelRecord(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    label: str
+    outcome: str
+
+
+class RoutingStepRecord(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    strategy: str
+    field: str | None = None
+    reference: str | None = None
+
+
+class CustomizationEvidence(BaseModel):
+    """How this control differs from the rule pack's and engine's
+    defaults, stated outright (PLAN.md T2.3) rather than left for a reader
+    to diff out of `inputs/control_config.yaml`. `auditintel verify`
+    re-derives it from the copied config and fails on any disagreement."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    rule_settings: dict[str, Any]
+    """The effective settings every enabled rule ran with: `rule_params`
+    plus per-rule overrides, after validation by the pack's settings model."""
+    rule_overrides: dict[str, dict[str, Any]]
+    """Rule ID to the parameters the control overrides for that rule."""
+    rules_enabled: list[str]
+    rules_disabled: list[DisabledRuleRecord]
+    decision_labels: list[DecisionLabelRecord]
+    reviewer_routing: list[RoutingStepRecord]
+
+
 class Manifest(BaseModel):
     """One run's complete evidence manifest."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    schema_version: Literal["3"]
+    """Which published manifest schema this file follows (PLAN.md T2.1)."""
     run_id: str
     control_id: str
     control_version: str
@@ -114,6 +190,7 @@ class Manifest(BaseModel):
     code_identity: CodeIdentityRecord
     requirements_lock_sha256: str
     python_version: str
+    customization: CustomizationEvidence
     sources: list[SourceEvidence] = Field(default_factory=list)
     flags: FlagsEvidence | None = None
     review_population: ReviewPopulationEvidence | None = None
@@ -133,10 +210,37 @@ class Manifest(BaseModel):
 
 
 def generate_manifest_schema() -> dict[str, Any]:
-    """The JSON Schema for `Manifest`, generated from the model itself so
-    it can never drift from what the model actually accepts."""
+    """The JSON Schema for `Manifest` (the current version), generated from
+    the model itself so it can never drift from what the model accepts."""
     return Manifest.model_json_schema()
 
 
-def manifest_schema_path() -> Path:
-    return Path(__file__).resolve().parent / "manifest.schema.json"
+def manifest_schema_path(version: str = MANIFEST_SCHEMA_VERSION) -> Path:
+    """The frozen schema file for one published version. An unpublished
+    version raises rather than returning a path to a file that is not
+    there, or to a different version's schema."""
+    if version not in PUBLISHED_SCHEMA_VERSIONS:
+        raise ValueError(
+            f"manifest schema version {version!r} was never published "
+            f"(published: {', '.join(PUBLISHED_SCHEMA_VERSIONS)})"
+        )
+    return MANIFEST_SCHEMAS_DIR / f"manifest.v{version}.schema.json"
+
+
+def declared_schema_version(manifest: dict[str, Any]) -> tuple[str | None, str | None]:
+    """Return `(version, None)` for the schema a manifest must be validated
+    against, or `(None, reason)` if it names one this engine never published.
+
+    A missing key means version 1 (see the module docstring). Anything
+    else must be a published version string exactly: `2` (a number), `"v2"`
+    and `"3"` all fail, because guessing which schema a manifest meant
+    would let the wrong one pass it."""
+    if "schema_version" not in manifest:
+        return PRE_VERSIONING_SCHEMA_VERSION, None
+    declared = manifest["schema_version"]
+    if isinstance(declared, str) and declared in PUBLISHED_SCHEMA_VERSIONS:
+        return declared, None
+    return None, (
+        f"manifest.json declares unknown schema_version {declared!r}; this engine can "
+        f"verify only published versions ({', '.join(PUBLISHED_SCHEMA_VERSIONS)})"
+    )

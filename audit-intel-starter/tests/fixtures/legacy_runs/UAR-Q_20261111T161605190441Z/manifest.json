@@ -1,0 +1,162 @@
+{
+  "artifacts": {
+    "exclusions.csv": "9cbbaa7a6a6b7932c01e603a5421d7bb49f0bb40296a980f211ed0f855cb3a63",
+    "flags.csv": "bffcadeaf2b91daba6c2e61b42e2e12e0e8c1d84d1ae5fdbcb0b750f7ce28ff2",
+    "flags.parquet": "fd8eb30c6c9f40c4eea350a2314e997382526236da560ed87e94ddf327be757c",
+    "inputs/control_config.yaml": "b1ba7440411172ec7f1acae3100dd849eacd65c0eb4c7953d9aeb6addd4e033c",
+    "inputs/control_totals/directory/control_totals.json": "0874bafa0933ddc9b42618b73270feaec68043fa1ed8a8889b357eedfa11680b",
+    "inputs/control_totals/erp/control_totals.json": "13b5dff79f5eec4ed796cf2aabe19c534b5df804a5ea82be69c030d2f3d042ba",
+    "inputs/control_totals/hris/control_totals.json": "61cda821f720a5d58a884864950e6e14a72f01fb18e1dd131813952587ad3e25",
+    "inputs/decisions.csv": "8bc4fd27bb1b19f5f8512e7898ee3a5ab471af1abcbaeb8c8f6483bbc2edad4d",
+    "inputs/mappings/directory.yaml": "284ce1c27d4b47cf2975be37fef0111e2882013aacb293842a64d879a174ebca",
+    "inputs/mappings/erp.yaml": "c1792df022bb9733e6350395b459e591c45548dbf7db866e3c8fd140a13a8bd3",
+    "inputs/mappings/hris.yaml": "b0b4615e9746149b37cd84ae6546535226a23c54fa564be792959a50a8350724",
+    "inputs/reference/application_owner_map.csv": "c24edf1d42e06966637f6141a5b4ed9e30fe7818a0c12f9fea58eb358c8d2584",
+    "inputs/reference/application_owner_map.meta.yaml": "be66dd2d18a05f83f15da03a020a8838071ec13c34ab32e49c4efb7869817e2a",
+    "inputs/reference/department_entitlement_map.csv": "292615065a4736942bafc945b99005366e6f0b7f36c08d81e024544a9bef6303",
+    "inputs/reference/department_entitlement_map.meta.yaml": "6a8b22f5dbd5b8f7754d85646e0006efa8d106c86b93b16ddb4db8bf0df5b60e",
+    "inputs/reference/privileged_entitlement_catalog.csv": "9c5dd984adaf4169a46a0b5925e624f4efbd36ca1c480f0441767c4a093b9861",
+    "inputs/reference/privileged_entitlement_catalog.meta.yaml": "be66dd2d18a05f83f15da03a020a8838071ec13c34ab32e49c4efb7869817e2a",
+    "inputs/reference/service_account_register.csv": "d1949df8a41bbb9d341ff7c71e62249fa601bc9b219fc7a7811fe48694b113bc",
+    "inputs/reference/service_account_register.meta.yaml": "be66dd2d18a05f83f15da03a020a8838071ec13c34ab32e49c4efb7869817e2a",
+    "match_report.csv": "89785b75c5b07c5f53465b372fdd5c60ad00b1c9899f97f6c2f225115b5061ec",
+    "reconciliation.csv": "09b82b3a5ea5b42f845f73b2f63f43a48da777c8feef852762371158f93d6292",
+    "remediation.csv": "436fd1eb365be19636d03977e4083e31182fda7b19822c2176c80c98a59ff0ef",
+    "review_coverage.csv": "03e07a710a6ac4b1c83f47a5f97fd240cc4551bae489b9399838e79f312fafc6",
+    "review_exceptions.csv": "211b8ca1e6a1a5eea66646f598c0ed7844240dc40d664f3b7f36eea17facbd15",
+    "review_packets/app-owner-directory_example_com.csv": "09fcede2e8ddb0fc83518b07e38d1b7cf73d9bab1d1752d366efde2dc655dd73",
+    "review_packets/app-owner-erp_example_com.csv": "3ffbd3e9df092cc706f448135ebb25487d45aea6451addc8e705b232b3459edf",
+    "review_packets/e1000.csv": "0f7e436875c44b113947b3e25fb772da7e6437a023437d7d8b62cdf71930aaeb",
+    "review_packets/e1046.csv": "de589005c83a504490c144ce6e441cbf72e24c80e98442724aedb515cd08079a",
+    "review_packets/e1047.csv": "1a9c82e16b0294292cc3383cd3ddcc60571b02202877f22db44e0d74adb4ba03",
+    "review_packets/e1999.csv": "05a73f0467cf63332d273cbf7a6434c74b3292689f93a63b654f7aa68ee43887",
+    "review_population.csv": "fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa",
+    "snapshots/directory.parquet": "3b28fa1827bb2363a9f940f2492746ef25dfc32b2cad34e539e3ec9c4b5b26cf",
+    "snapshots/erp.parquet": "daa8088443c2697f818c1815cb47be250a21c2f2df038437ea00e65c9cffadc9",
+    "snapshots/erp_entitlements_p0.parquet": "415bf24156c85631c2b4f204c6062f6392068218a09852510048851e55e42c6e",
+    "snapshots/erp_entitlements_p1.parquet": "8d5598203e078e1b1e40df6d1d28eb1eb33a6f40e82a1f18c170daba4b7e1d0f",
+    "snapshots/follow_up/directory.parquet": "3ef5de8536bf8050c37474711a0aa84ef44416cf8449e9967eee567df2133ddf",
+    "snapshots/follow_up/erp.parquet": "d4debd21701642a0a29c787a96a79aaaed36e4ec8b8162f273131f4fab23ec55",
+    "snapshots/hris.parquet": "e899b7c72a4b2bdcc01b5d48a99d3ff86aa772c089dbafe2ed706ab385909882"
+  },
+  "as_of_date": "2026-03-31",
+  "code_identity": {
+    "dirty": true,
+    "git_head": "49b4386d0049c3f09669435f8708aafc4a35e40e",
+    "src_sha256": "1febc4a9ad28ce6742f35a364fcbf6f92189e03f98dcd03a68541c1fd0e0723f"
+  },
+  "config_sha256": "b1ba7440411172ec7f1acae3100dd849eacd65c0eb4c7953d9aeb6addd4e033c",
+  "control_id": "UAR-Q",
+  "control_version": "1.0.0",
+  "failure_reason": null,
+  "flags": {
+    "entitlement_snapshots_sha256": {
+      "snapshots/erp_entitlements_p0.parquet": "415bf24156c85631c2b4f204c6062f6392068218a09852510048851e55e42c6e",
+      "snapshots/erp_entitlements_p1.parquet": "8d5598203e078e1b1e40df6d1d28eb1eb33a6f40e82a1f18c170daba4b7e1d0f"
+    },
+    "flag_count": 16,
+    "flags_csv_sha256": "bffcadeaf2b91daba6c2e61b42e2e12e0e8c1d84d1ae5fdbcb0b750f7ce28ff2",
+    "flags_parquet_sha256": "fd8eb30c6c9f40c4eea350a2314e997382526236da560ed87e94ddf327be757c",
+    "rule_pack": "uar_core",
+    "rule_pack_version": "1.0.0"
+  },
+  "mapping_sha256": {
+    "config/mappings/directory.yaml": "284ce1c27d4b47cf2975be37fef0111e2882013aacb293842a64d879a174ebca",
+    "config/mappings/erp.yaml": "c1792df022bb9733e6350395b459e591c45548dbf7db866e3c8fd140a13a8bd3",
+    "config/mappings/hris.yaml": "b0b4615e9746149b37cd84ae6546535226a23c54fa564be792959a50a8350724"
+  },
+  "python_version": "3.12.16",
+  "reference_data_sha256": {
+    "application_owner_map": {
+      "data_sha256": "c24edf1d42e06966637f6141a5b4ed9e30fe7818a0c12f9fea58eb358c8d2584",
+      "metadata_sha256": "be66dd2d18a05f83f15da03a020a8838071ec13c34ab32e49c4efb7869817e2a"
+    },
+    "department_entitlement_map": {
+      "data_sha256": "292615065a4736942bafc945b99005366e6f0b7f36c08d81e024544a9bef6303",
+      "metadata_sha256": "6a8b22f5dbd5b8f7754d85646e0006efa8d106c86b93b16ddb4db8bf0df5b60e"
+    },
+    "privileged_catalog": {
+      "data_sha256": "9c5dd984adaf4169a46a0b5925e624f4efbd36ca1c480f0441767c4a093b9861",
+      "metadata_sha256": "be66dd2d18a05f83f15da03a020a8838071ec13c34ab32e49c4efb7869817e2a"
+    },
+    "service_account_register": {
+      "data_sha256": "d1949df8a41bbb9d341ff7c71e62249fa601bc9b219fc7a7811fe48694b113bc",
+      "metadata_sha256": "be66dd2d18a05f83f15da03a020a8838071ec13c34ab32e49c4efb7869817e2a"
+    }
+  },
+  "requirements_lock_sha256": "dd18ef3ef50653805e96e6f5fd760d3333dcb2e06046f84a027314d4d5ebc7be",
+  "review_ingestion": {
+    "coverage_count": 296,
+    "decisions_bound_to": "fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa",
+    "exception_count": 9,
+    "remediation_count": 3,
+    "remediation_csv_sha256": "436fd1eb365be19636d03977e4083e31182fda7b19822c2176c80c98a59ff0ef",
+    "review_coverage_csv_sha256": "03e07a710a6ac4b1c83f47a5f97fd240cc4551bae489b9399838e79f312fafc6",
+    "review_exceptions_csv_sha256": "211b8ca1e6a1a5eea66646f598c0ed7844240dc40d664f3b7f36eea17facbd15"
+  },
+  "review_population": {
+    "item_count": 296,
+    "packet_count": 6,
+    "review_population_csv_sha256": "fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa"
+  },
+  "run_classification": "development",
+  "run_id": "UAR-Q_20261111T161605190441Z",
+  "sources": [
+    {
+      "connector_type": "csv",
+      "control_total": 201,
+      "control_total_file": "inputs/control_totals/hris/control_totals.json",
+      "control_total_key": "p1",
+      "file_path": "hris/p1.csv",
+      "filters": [
+        {
+          "field": "worker_type",
+          "operator": "in",
+          "rationale": "Both employees and contractors can hold directory and ERP access and must be reviewed; excluding contractors would leave a class of active accounts entirely unreviewed.\n",
+          "value": [
+            "employee",
+            "contractor"
+          ]
+        }
+      ],
+      "raw_row_count": 201,
+      "snapshot_sha256": "e899b7c72a4b2bdcc01b5d48a99d3ff86aa772c089dbafe2ed706ab385909882",
+      "source_sha256": "baf3660cb5f634fa2c370402c182d243d2cbedc66743ed3559cf7313c4496c56",
+      "system": "hris"
+    },
+    {
+      "connector_type": "csv",
+      "control_total": 217,
+      "control_total_file": "inputs/control_totals/directory/control_totals.json",
+      "control_total_key": "p1",
+      "file_path": "directory/p1.csv",
+      "filters": [
+        {
+          "field": "account_type",
+          "operator": "not_in",
+          "rationale": "Disabled-placeholder accounts are a directory housekeeping artifact (never assigned to a person), not a reviewable access grant; excluding them is scoping, not data loss, and is logged as such in exclusions.csv.\n",
+          "value": [
+            "disabled_placeholder"
+          ]
+        }
+      ],
+      "raw_row_count": 217,
+      "snapshot_sha256": "3b28fa1827bb2363a9f940f2492746ef25dfc32b2cad34e539e3ec9c4b5b26cf",
+      "source_sha256": "3bb66bb766d52c9613efe2e89037fe6ce34146525d0db3aa27ea909e84d00019",
+      "system": "directory"
+    },
+    {
+      "connector_type": "csv",
+      "control_total": 79,
+      "control_total_file": "inputs/control_totals/erp/control_totals.json",
+      "control_total_key": "p1",
+      "file_path": "erp/p1_accounts.csv",
+      "filters": [],
+      "raw_row_count": 79,
+      "snapshot_sha256": "daa8088443c2697f818c1815cb47be250a21c2f2df038437ea00e65c9cffadc9",
+      "source_sha256": "f808fdcd73420b568e7e2dd2454006e52b89715ec5d47b31e6f7faa9f5891261",
+      "system": "erp"
+    }
+  ],
+  "status": "PASSED"
+}

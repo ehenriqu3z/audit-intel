@@ -27,7 +27,7 @@ from auditintel.review.coverage import CoverageRow, ReviewException, build_revie
 from auditintel.review.decisions import Decision, load_decisions
 from auditintel.review.population import ReviewItem, build_review_population
 from auditintel.review.remediation import RemediationRow, build_remediation
-from auditintel.review.reviewer import load_application_owner_map
+from auditintel.review.reviewer import load_application_owner_map, load_field_owner_map
 from auditintel.rules import Flag, evaluate_rules
 from auditintel.rules.context import enrich_privileged, load_privileged_catalog
 
@@ -41,7 +41,7 @@ def build_review_population_from(
     match_by_key = {(m.system, m.account_id): m for m in data.match_records}
 
     privileged_catalog = load_privileged_catalog(
-        repo_root / config.reference_data.privileged_catalog
+        repo_root / config.reference_data["privileged_catalog"]
     )
     entitlements_by_key: dict[tuple[str, str], list] = {}
     for entitlement in enrich_privileged(data.all_entitlements_p1(), privileged_catalog):
@@ -59,10 +59,15 @@ def build_review_population_from(
         identities_by_id=identities_by_id,
         entitlements_by_key=entitlements_by_key,
         flags_by_key=flags_by_key,
+        routing=config.reviewer_routing,
         application_owner_map=load_application_owner_map(
-            repo_root / config.reference_data.application_owner_map
+            repo_root / config.reference_data["application_owner_map"]
         ),
         escalation_reviewer=config.escalation_reviewer,
+        field_owner_maps={
+            key: load_field_owner_map(repo_root / config.reference_data[key])
+            for key in sorted(config.routing_references())
+        },
     )
 
 
@@ -124,7 +129,9 @@ def ingest_decisions_for_control(
     """Load, build the population, and ingest `decisions_path` (default
     `data_dir/decisions_p1.csv`), end to end for one control."""
     review_items = build_review_population_for_control(config, repo_root, data_dir)
-    decisions = load_decisions(decisions_path or data_dir / "decisions_p1.csv")
+    decisions = load_decisions(
+        decisions_path or data_dir / "decisions_p1.csv", config.decision_outcomes()
+    )
     coverage, exceptions, remediation = ingest_decisions(
         config, review_items, decisions, load_follow_up_accounts(config, repo_root, data_dir)
     )

@@ -8,12 +8,13 @@ already confirmed is in scope, full stop.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from auditintel.engine import MATCHED, MatchRecord
 from auditintel.io_utils import write_csv
-from auditintel.model import Account, Entitlement, Identity
+from auditintel.model import Account, Entitlement, Identity, RoutingStep
 from auditintel.review.reviewer import ReviewerAssignment, assign_reviewer
 
 REVIEW_POPULATION_FIELDS = [
@@ -42,8 +43,10 @@ def build_review_population(
     identities_by_id: dict[str, Identity],
     entitlements_by_key: dict[tuple[str, str], list[Entitlement]],
     flags_by_key: dict[tuple[str, str], list[str]],
-    application_owner_map: dict[str, str],
+    routing: Sequence[RoutingStep],
+    application_owner_map: Mapping[str, str],
     escalation_reviewer: str,
+    field_owner_maps: Mapping[str, Mapping[str, str]] | None = None,
 ) -> list[ReviewItem]:
     """Build one review item per account. Deterministic: the output order
     and every assignment depend only on the inputs, never on dict
@@ -63,8 +66,10 @@ def build_review_population(
             account=account,
             identity=identity,
             is_privileged=is_privileged,
+            routing=routing,
             application_owner_map=application_owner_map,
             escalation_reviewer=escalation_reviewer,
+            field_owner_maps=field_owner_maps,
         )
         items.append(
             ReviewItem(

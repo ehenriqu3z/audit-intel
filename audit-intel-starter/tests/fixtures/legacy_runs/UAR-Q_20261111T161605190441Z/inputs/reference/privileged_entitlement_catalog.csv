@@ -1,0 +1,4 @@
+system,entitlement,description
+directory,Domain Admins,Full domain administrative rights
+erp,SYSTEM_ADMIN,ERP system administrator role
+erp,FINANCE_APPROVER,Approves finance postings above the configured threshold

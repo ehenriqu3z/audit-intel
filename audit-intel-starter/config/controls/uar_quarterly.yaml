@@ -69,6 +69,29 @@ rule_pack_version: "1.0.0"
 rule_params:
   dormant_days: 90
 
+# Per-rule settings (PLAN.md T2.3). None: every uar_core rule runs with the
+# settings above. A disabled rule needs a rationale, like a scoping filter.
+rules: {}
+
+# Decision wording reviewers use, each mapped to the fixed outcome the
+# engine acts on (keep / remove / change). A decision outside this list
+# fails ingestion.
+decision_labels:
+  - label: retain
+    outcome: keep
+  - label: revoke
+    outcome: remove
+  - label: modify
+    outcome: change
+
+# Ordered reviewer routing. The first strategy that yields a reviewer who
+# is not the account holder wins; must start with application_owner and
+# end with escalation.
+reviewer_routing:
+  - strategy: application_owner
+  - strategy: manager
+  - strategy: escalation
+
 reference_data:
   service_account_register: config/reference/service_account_register.csv
   privileged_catalog: config/reference/privileged_entitlement_catalog.csv

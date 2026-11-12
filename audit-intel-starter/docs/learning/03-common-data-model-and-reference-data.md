@@ -86,3 +86,7 @@ from `.venv\python.exe` and read the pydantic error.
   before the real rule registry exists. T1.8 builds that registry; at
   that point this allow-list should be replaced by querying it directly,
   not kept as a second, hand-maintained list.
+  *Update (T2.2):* done. `KNOWN_RULE_PACKS` now lives in
+  `rules/registry.py` as a live view of the registry, and
+  `ReferenceDataPaths` became a name-to-path map checked against the
+  keys the rule pack declares. See `17-rule-packs-as-plugins.md`.

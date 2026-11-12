@@ -25,7 +25,7 @@ def _item(system: str, account_id: str, identity_id: str) -> ReviewItem:
 def _revoke(system: str, account_id: str, decided_on: datetime) -> Decision:
     return Decision(
         system=system, account_id=account_id, deciding_reviewer_id="e1000",
-        decision="revoke", decision_timestamp=decided_on, comment="",
+        decision="revoke", decision_timestamp=decided_on, comment="", outcome="remove",
     )
 
 
@@ -69,6 +69,7 @@ def test_retain_decisions_are_not_remediation_candidates() -> None:
         Decision(
             system="directory", account_id="A1", deciding_reviewer_id="e1000",
             decision="retain", decision_timestamp=datetime(2026, 4, 5, 9, 0, 0), comment="",
+            outcome="keep",
         )
     ]
     rows = build_remediation(

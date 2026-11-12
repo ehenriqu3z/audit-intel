@@ -23,6 +23,7 @@ from auditintel.evidence.package import PackageError, build_package
 from auditintel.evidence.verify import verify_run
 from auditintel.synthetic import generate as generate_population
 from auditintel.synthetic import generate_decisions as generate_decisions_impl
+from auditintel.synthetic import simulate_packet_decisions
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -93,6 +94,23 @@ def generate_decisions_cmd(
         f"Generated {summary.decision_count} decisions for seed {seed} at {summary.output_dir}"
     )
     typer.echo(f"  expected review exceptions: {summary.exception_count}")
+
+
+@generate_app.command("packet-decisions")
+def generate_packet_decisions_cmd(
+    review_run: str = typer.Option(
+        ..., "--review-run", help="The prepared run (runs/<run_id>) whose packets to answer."
+    ),
+    out: str = typer.Option(..., "--out", help="Where to write the decision CSV."),
+) -> None:
+    """Simulate reviewers answering every packet of a prepared run, using
+    that run's configured decision labels (PLAN.md T2.3). For customized
+    controls such as config/controls/uar_client_variant.yaml."""
+    try:
+        count = simulate_packet_decisions(Path(review_run), Path(out))
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    typer.echo(f"Generated {count} decisions answering {review_run} at {out}")
 
 
 def _run(control: str, data_dir: str | None, decisions: str | None) -> None:

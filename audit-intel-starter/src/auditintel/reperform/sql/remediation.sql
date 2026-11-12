@@ -1,6 +1,8 @@
 -- Remediation -- docs/audit/control-narrative.md ("Remediation SLA"),
 -- attribute A11.
--- Every 'revoke' decision is checked against the follow-up (P2) extract:
+-- Every decision whose configured label means the 'remove' outcome (the
+-- control config's decision_labels, PLAN.md T2.3) is checked against the
+-- follow-up (P2) extract:
 --   absent from P2                                  -> 'remediated'
 --   present, evaluation date past the SLA deadline  -> 'late'
 --   present, still within the SLA                   -> 'open'
@@ -17,7 +19,7 @@ WITH revokes AS (
         p.review_window_end + (p.remediation_sla_days + 1)   AS evaluation_date
     FROM decisions AS d
     CROSS JOIN params AS p
-    WHERE d.decision = 'revoke'
+    WHERE d.outcome = 'remove'
 )
 SELECT
     r.system,

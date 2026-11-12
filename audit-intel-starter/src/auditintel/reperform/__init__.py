@@ -27,8 +27,10 @@ import duckdb
 
 from auditintel.reperform.workspace import (
     ReperformanceError,
+    disabled_rules,
     load_review_inputs,
     open_workspace,
+    reperform_assignments,
 )
 
 SUPPORTED_RULE_PACK = ("uar_core", "1.0.0")
@@ -44,6 +46,13 @@ RULE_SQL_FILES = (
     "r005_entitlement_added_since_prior.sql",
 )
 
+
+
+def rule_id_of(sql_file: str) -> str:
+    """`r003_privileged_and_dormant.sql` re-performs rule `R003`."""
+    return sql_file.split("_", 1)[0].upper()
+
+
 FlagKey = tuple[str, str, str, str | None]
 """(rule_id, system, account_id, identity_id)"""
 
@@ -54,6 +63,11 @@ class RuleReperformance:
     excluded: frozenset[tuple[str, str]]
     """(system, record_key) for every record the scoping filters exclude."""
     in_scope_accounts: frozenset[tuple[str, str]]
+    assignments: frozenset[tuple[str, str, str]]
+    """(system, account_id, reviewer) re-derived from the configured
+    reviewer routing (PLAN.md T2.3)."""
+    rules_run: tuple[str, ...]
+    """Rule IDs re-performed: every rule the config does not disable."""
 
 
 @dataclass(frozen=True)
@@ -110,20 +124,31 @@ def reperform_rules(
 
 
 def _reperform_rules(run_dir: Path, overrides: dict[str, Any] | None) -> RuleReperformance:
-    con, _ = open_workspace(run_dir, overrides)
+    con, config = open_workspace(run_dir, overrides)
     try:
+        disabled = disabled_rules(config)
+        unknown = sorted(disabled - {rule_id_of(name) for name in RULE_SQL_FILES})
+        if unknown:
+            raise ReperformanceError(f"config disables unknown rule(s) {unknown}")
+        rules_run = tuple(n for n in RULE_SQL_FILES if rule_id_of(n) not in disabled)
         flags: set[FlagKey] = set()
-        for name in RULE_SQL_FILES:
+        for name in rules_run:
             for rule_id, system, account_id, identity_id in con.execute(read_sql(name)).fetchall():
                 flags.add((rule_id, system, account_id, identity_id))
         excluded = con.execute("SELECT system, record_key FROM excluded").fetchall()
         accounts = con.execute("SELECT system, account_id FROM accounts").fetchall()
+        assignments = reperform_assignments(con, run_dir, config)
     finally:
         con.close()
+    unassigned = [(s, a) for s, a, reviewer in assignments if reviewer is None]
+    if unassigned:
+        raise ReperformanceError(f"routing re-performance assigned no reviewer: {unassigned[:5]}")
     return RuleReperformance(
         flags=frozenset(flags),
         excluded=frozenset((s, str(k)) for s, k in excluded),
         in_scope_accounts=frozenset(accounts),
+        assignments=frozenset((s, a, str(r)) for s, a, r in assignments),
+        rules_run=tuple(rule_id_of(n) for n in rules_run),
     )
 
 
@@ -138,9 +163,9 @@ def reperform_review(
 
 
 def _reperform_review(run_dir: Path, overrides: dict[str, Any] | None) -> ReviewReperformance:
-    con, _ = open_workspace(run_dir, overrides)
+    con, config = open_workspace(run_dir, overrides)
     try:
-        load_review_inputs(con, run_dir)
+        load_review_inputs(con, run_dir, config)
         coverage = con.execute(read_sql("review_coverage.sql")).fetchall()
         con.execute("CREATE TABLE remediation AS " + read_sql("remediation.sql"))
         remediation = con.execute("SELECT * FROM remediation").fetchall()
@@ -164,6 +189,7 @@ __all__ = [
     "RuleReperformance",
     "ReviewReperformance",
     "read_sql",
+    "rule_id_of",
     "reperform_review",
     "reperform_rules",
 ]

@@ -35,7 +35,7 @@ auditintel = "auditintel.cli:app"
 where = ["src"]
 
 [tool.setuptools.package-data]
-auditintel = ["evidence/*.json", "reperform/sql/*.sql"]
+auditintel = ["evidence/manifest_schemas/*.json", "reperform/sql/*.sql"]
 
 [tool.ruff]
 line-length = 100

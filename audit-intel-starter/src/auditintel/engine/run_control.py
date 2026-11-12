@@ -44,7 +44,7 @@ from auditintel.review import (
     ingest_decisions,
     load_decisions,
 )
-from auditintel.rules import RULE_PACK_NAME, RULE_PACK_VERSION, evaluate_rules
+from auditintel.rules import evaluate_rules, get_rule_pack
 
 DECISIONS_INPUT = "decisions.csv"
 CONTROL_TOTALS_INPUT_DIR = "control_totals"
@@ -117,10 +117,11 @@ def run_control(
         )
 
         flags = evaluate_rules(config, repo_root, data)
+        pack = get_rule_pack(config.rule_pack)
         ctx.add_flags(
             flags=flags,
-            rule_pack=RULE_PACK_NAME,
-            rule_pack_version=RULE_PACK_VERSION,
+            rule_pack=pack.name,
+            rule_pack_version=pack.version,
             entitlements_p0=data.entitlements_p0,
             entitlements_p1=data.entitlements_p1,
         )
@@ -143,7 +144,7 @@ def run_control(
                     system=system, records=list(follow_up[system]), record_model=Account
                 )
             coverage, exceptions, remediation = ingest_decisions(
-                config, review_items, load_decisions(copied), follow_up
+                config, review_items, load_decisions(copied, config.decision_outcomes()), follow_up
             )
             ctx.add_review_ingestion(
                 coverage=coverage, exceptions=exceptions, remediation=remediation,

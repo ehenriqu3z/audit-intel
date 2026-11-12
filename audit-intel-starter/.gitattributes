@@ -1,0 +1,3 @@
+# Frozen evidence fixtures are hashed byte for byte (PLAN.md T2.1).
+# Never let git convert their line endings on commit or checkout.
+tests/fixtures/legacy_runs/** -text

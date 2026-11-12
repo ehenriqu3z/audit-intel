@@ -1,0 +1,417 @@
+{
+  "$defs": {
+    "CodeIdentityRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "dirty": {
+          "title": "Dirty",
+          "type": "boolean"
+        },
+        "git_head": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Git Head"
+        },
+        "src_sha256": {
+          "title": "Src Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "git_head",
+        "dirty",
+        "src_sha256"
+      ],
+      "title": "CodeIdentityRecord",
+      "type": "object"
+    },
+    "FlagsEvidence": {
+      "additionalProperties": false,
+      "description": "Hashes of the rule pack's output (PLAN.md T1.8) -- None until a run\nhas actually evaluated rules; a run that only extracts and snapshots\nhas no flags yet.",
+      "properties": {
+        "entitlement_snapshots_sha256": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Entitlement Snapshots Sha256",
+          "type": "object"
+        },
+        "flag_count": {
+          "title": "Flag Count",
+          "type": "integer"
+        },
+        "flags_csv_sha256": {
+          "title": "Flags Csv Sha256",
+          "type": "string"
+        },
+        "flags_parquet_sha256": {
+          "title": "Flags Parquet Sha256",
+          "type": "string"
+        },
+        "rule_pack": {
+          "title": "Rule Pack",
+          "type": "string"
+        },
+        "rule_pack_version": {
+          "title": "Rule Pack Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_pack",
+        "rule_pack_version",
+        "flag_count",
+        "flags_csv_sha256",
+        "flags_parquet_sha256"
+      ],
+      "title": "FlagsEvidence",
+      "type": "object"
+    },
+    "ReferenceDataHashes": {
+      "additionalProperties": false,
+      "properties": {
+        "data_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Data Sha256"
+        },
+        "metadata_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Metadata Sha256"
+        }
+      },
+      "required": [
+        "data_sha256",
+        "metadata_sha256"
+      ],
+      "title": "ReferenceDataHashes",
+      "type": "object"
+    },
+    "ReviewIngestionEvidence": {
+      "additionalProperties": false,
+      "description": "Hashes of decision ingestion's output (PLAN.md T1.10) -- coverage,\nexceptions and remediation. None until a run has ingested decisions.",
+      "properties": {
+        "coverage_count": {
+          "title": "Coverage Count",
+          "type": "integer"
+        },
+        "decisions_bound_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decisions Bound To"
+        },
+        "exception_count": {
+          "title": "Exception Count",
+          "type": "integer"
+        },
+        "remediation_count": {
+          "title": "Remediation Count",
+          "type": "integer"
+        },
+        "remediation_csv_sha256": {
+          "title": "Remediation Csv Sha256",
+          "type": "string"
+        },
+        "review_coverage_csv_sha256": {
+          "title": "Review Coverage Csv Sha256",
+          "type": "string"
+        },
+        "review_exceptions_csv_sha256": {
+          "title": "Review Exceptions Csv Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "coverage_count",
+        "exception_count",
+        "remediation_count",
+        "review_coverage_csv_sha256",
+        "review_exceptions_csv_sha256",
+        "remediation_csv_sha256"
+      ],
+      "title": "ReviewIngestionEvidence",
+      "type": "object"
+    },
+    "ReviewPopulationEvidence": {
+      "additionalProperties": false,
+      "description": "Hash of the review population (PLAN.md T1.9) -- None until a run\nhas built one.",
+      "properties": {
+        "item_count": {
+          "title": "Item Count",
+          "type": "integer"
+        },
+        "packet_count": {
+          "default": 0,
+          "title": "Packet Count",
+          "type": "integer"
+        },
+        "review_population_csv_sha256": {
+          "title": "Review Population Csv Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item_count",
+        "review_population_csv_sha256"
+      ],
+      "title": "ReviewPopulationEvidence",
+      "type": "object"
+    },
+    "SourceEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "connector_type": {
+          "title": "Connector Type",
+          "type": "string"
+        },
+        "control_total": {
+          "title": "Control Total",
+          "type": "integer"
+        },
+        "control_total_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Control Total File"
+        },
+        "control_total_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Control Total Key"
+        },
+        "file_path": {
+          "title": "File Path",
+          "type": "string"
+        },
+        "filters": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Filters",
+          "type": "array"
+        },
+        "raw_row_count": {
+          "title": "Raw Row Count",
+          "type": "integer"
+        },
+        "snapshot_sha256": {
+          "title": "Snapshot Sha256",
+          "type": "string"
+        },
+        "source_sha256": {
+          "title": "Source Sha256",
+          "type": "string"
+        },
+        "system": {
+          "title": "System",
+          "type": "string"
+        }
+      },
+      "required": [
+        "system",
+        "connector_type",
+        "file_path",
+        "source_sha256",
+        "raw_row_count",
+        "snapshot_sha256",
+        "control_total"
+      ],
+      "title": "SourceEvidence",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One run's complete evidence manifest.",
+  "properties": {
+    "artifacts": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Artifacts",
+      "type": "object"
+    },
+    "as_of_date": {
+      "format": "date",
+      "title": "As Of Date",
+      "type": "string"
+    },
+    "code_identity": {
+      "$ref": "#/$defs/CodeIdentityRecord"
+    },
+    "config_sha256": {
+      "title": "Config Sha256",
+      "type": "string"
+    },
+    "control_id": {
+      "title": "Control Id",
+      "type": "string"
+    },
+    "control_version": {
+      "title": "Control Version",
+      "type": "string"
+    },
+    "failure_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Failure Reason"
+    },
+    "flags": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FlagsEvidence"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "mapping_sha256": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": "Mapping Sha256",
+      "type": "object"
+    },
+    "python_version": {
+      "title": "Python Version",
+      "type": "string"
+    },
+    "reference_data_sha256": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ReferenceDataHashes"
+      },
+      "title": "Reference Data Sha256",
+      "type": "object"
+    },
+    "requirements_lock_sha256": {
+      "title": "Requirements Lock Sha256",
+      "type": "string"
+    },
+    "review_ingestion": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReviewIngestionEvidence"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "review_population": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReviewPopulationEvidence"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "run_classification": {
+      "enum": [
+        "production",
+        "development"
+      ],
+      "title": "Run Classification",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "2",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/SourceEvidence"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "PASSED",
+        "FAILED"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "control_id",
+    "control_version",
+    "as_of_date",
+    "config_sha256",
+    "mapping_sha256",
+    "reference_data_sha256",
+    "code_identity",
+    "requirements_lock_sha256",
+    "python_version",
+    "status",
+    "run_classification"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

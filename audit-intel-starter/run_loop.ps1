@@ -1,7 +1,15 @@
 # Runs Claude Code one task at a time until the phase completes, a task blocks, or the cap is hit.
 # Claude never commits; review COMMIT_HANDOFF.md and run its git commands yourself.
-# Run from the repo root with the project venv activated.
+# Run from the repo root. The script puts the project venv (.venv, a conda env) first on PATH itself,
+# so `python`, `pytest`, `ruff` and `auditintel` always resolve to the pinned environment.
 param([int]$MaxIterations = 3)
+
+$venv = Join-Path $PSScriptRoot ".venv"
+if (-not (Test-Path (Join-Path $venv "python.exe"))) { Write-Host "No .venv found at $venv. See GETTING_STARTED.md."; exit 1 }
+$env:PATH = "$venv;$venv\Scripts;$venv\Library\bin;$env:PATH"
+& python -c "import auditintel, duckdb, pytest" 2>$null
+if ($LASTEXITCODE -ne 0) { Write-Host "Preflight failed: .venv cannot import auditintel/duckdb/pytest. Run: .venv\python.exe -m pip install -e "".[dev]"""; exit 1 }
+Write-Host "Preflight OK: $((Get-Command python).Source)"
 
 $env:CLAUDE_CODE_USE_POWERSHELL_TOOL = "0"   # use Git Bash so the Bash(...) permissions below apply
 New-Item -ItemType Directory -Force .loop | Out-Null

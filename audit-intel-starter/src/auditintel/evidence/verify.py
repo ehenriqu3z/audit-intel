@@ -5,9 +5,11 @@ Verify reads only the run directory. It does not re-run the engine or read
 the working-tree config, reference data or synthetic data, which may have
 changed since the run. It checks:
 
-1. `manifest.json` parses and validates against `manifest.schema.json`
-   using `jsonschema`, a tool independent of the pydantic model that wrote
-   it.
+1. `manifest.json` parses and validates, using `jsonschema` (a tool
+   independent of the pydantic model that wrote it), against the frozen
+   schema of the version it was written with (PLAN.md T2.1): its
+   `schema_version`, or version 1 when the key is absent. A version this
+   engine never published is a FAIL, never a guess.
 2. The run's own status is PASSED. A FAILED run is evidence of a failure,
    not of a control that operated.
 3. Every hash: each file in `Manifest.artifacts` is present and matches.
@@ -46,13 +48,14 @@ import jsonschema
 import pyarrow.parquet as pq
 import yaml
 
-from auditintel.evidence.manifest import manifest_schema_path
+from auditintel.evidence.manifest import declared_schema_version, manifest_schema_path
 from auditintel.evidence.run import UNHASHED_RUN_FILES
 from auditintel.reperform import (
     SUPPORTED_RULE_PACK,
     reperform_review,
     reperform_rules,
 )
+from auditintel.reperform.workspace import effective_rule_params
 
 RECONCILIATION_HOPS = (
     "control_total_vs_raw_count",
@@ -101,14 +104,24 @@ def _load_manifest(run_dir: Path, result: VerifyResult) -> dict[str, Any] | None
     except json.JSONDecodeError as exc:
         result.failures.append(f"manifest.json is not valid JSON: {exc}")
         return None
-    schema = json.loads(manifest_schema_path().read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        result.failures.append("manifest.json is not a JSON object")
+        return None
+    version, reason = declared_schema_version(manifest)
+    if version is None:
+        result.failures.append(str(reason))
+        return None
+    schema = json.loads(manifest_schema_path(version).read_text(encoding="utf-8"))
     errors = sorted(
         jsonschema.Draft202012Validator(schema).iter_errors(manifest), key=lambda e: e.path
     )
     for error in errors:
         location = "/".join(str(p) for p in error.absolute_path) or "(root)"
-        result.failures.append(f"manifest.json schema violation at {location}: {error.message}")
-    result.checks_run.append("manifest schema")
+        result.failures.append(
+            f"manifest.json schema violation (schema version {version}) at {location}: "
+            f"{error.message}"
+        )
+    result.checks_run.append(f"manifest schema (version {version})")
     return None if errors else manifest
 
 
@@ -335,8 +348,21 @@ def check_reperformance(
         set(rules.in_scope_accounts),
         result,
     )
+    _compare(
+        "reviewer routing",
+        {(r["system"], r["account_id"], r["assigned_reviewer"]) for r in population},
+        set(rules.assignments),
+        result,
+    )
+    customization = manifest.get("customization")
+    if customization is not None and customization["rules_enabled"] != list(rules.rules_run):
+        result.failures.append(
+            f"manifest customization.rules_enabled {customization['rules_enabled']} differs "
+            f"from the rules the copied config enables {list(rules.rules_run)}"
+        )
     result.checks_run.append(
-        f"re-performance: {len(rules.flags)} flags, exclusions, review population"
+        f"re-performance: {len(rules.flags)} flags (rules {', '.join(rules.rules_run)}), "
+        "exclusions, review population, reviewer routing"
     )
 
     if not manifest.get("review_ingestion"):
@@ -361,6 +387,51 @@ def check_reperformance(
     result.checks_run.append(
         f"re-performance: {len(review.coverage)} coverage rows, "
         f"{len(review.exceptions)} review exceptions, {len(review.remediation)} remediations"
+    )
+
+
+def check_customization(run_dir: Path, manifest: dict[str, Any], result: VerifyResult) -> None:
+    """The manifest's `customization` record (schema v3+, PLAN.md T2.3)
+    must say exactly what the copied control config says: the same disabled
+    rules and rationales, overrides, effective settings, decision labels and
+    routing. A summary that drifted from the config it summarizes would
+    misstate the control to anyone reading only the manifest."""
+    recorded = manifest.get("customization")
+    if recorded is None:
+        result.checks_run.append("customization: not recorded (manifest predates schema v3)")
+        return
+    config = yaml.safe_load((run_dir / "inputs" / "control_config.yaml").read_text("utf-8"))
+    rules = config.get("rules") or {}
+    expected = {
+        "rule_settings": effective_rule_params(config),
+        "rule_overrides": {
+            rule_id: dict(setting["params"])
+            for rule_id, setting in sorted(rules.items())
+            if setting.get("params")
+        },
+        "rules_disabled": [
+            {"rule_id": rule_id, "rationale": " ".join(str(setting.get("rationale")).split())}
+            for rule_id, setting in sorted(rules.items())
+            if setting.get("enabled") is False
+        ],
+        "decision_labels": [
+            {"label": str(e["label"]), "outcome": str(e["outcome"])}
+            for e in config.get("decision_labels") or []
+        ],
+        "reviewer_routing": [
+            {"strategy": s["strategy"], "field": s.get("field"), "reference": s.get("reference")}
+            for s in config.get("reviewer_routing") or []
+        ],
+    }
+    for key, value in expected.items():
+        if recorded.get(key) != value:
+            result.failures.append(
+                f"manifest customization.{key} does not match the copied control config"
+            )
+    result.checks_run.append(
+        f"customization matches the copied config ({len(expected['rules_disabled'])} rule(s) "
+        f"disabled, {len(expected['decision_labels'])} decision labels, "
+        f"{len(expected['reviewer_routing'])} routing steps)"
     )
 
 
@@ -461,6 +532,9 @@ def verify_run(run_dir: Path, *, reperform_overrides: dict[str, Any] | None = No
     )
     _run_check(
         "reference data check", lambda: check_reference_data(run_dir, manifest, result), result
+    )
+    _run_check(
+        "customization check", lambda: check_customization(run_dir, manifest, result), result
     )
     _run_check(
         "review packet check", lambda: check_review_packets(run_dir, manifest, result), result

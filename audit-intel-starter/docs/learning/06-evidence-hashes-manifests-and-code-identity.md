@@ -69,7 +69,8 @@ someone's half-finished working tree.
 .\.venv\python.exe -m pytest -q tests\test_snapshot.py tests\test_code_identity.py tests\test_run.py -v
 ```
 
-Then open `src/auditintel/evidence/manifest.schema.json` and
+Then open `src/auditintel/evidence/manifest_schemas/manifest.v2.schema.json`
+(the current version since T2.1; see `16-versioned-evidence.md`) and
 `src/auditintel/evidence/manifest.py` side by side -- notice the schema
 has no description that isn't derivable from the model. Try editing
 `manifest.py` to add a field, then re-run

@@ -31,8 +31,10 @@ from auditintel.review.population import (
 from auditintel.review.remediation import RemediationRow, build_remediation, write_remediation_csv
 from auditintel.review.reviewer import (
     ReviewerAssignment,
+    RoutingError,
     assign_reviewer,
     load_application_owner_map,
+    load_field_owner_map,
 )
 
 __all__ = [
@@ -45,6 +47,7 @@ __all__ = [
     "ReviewException",
     "ReviewItem",
     "ReviewerAssignment",
+    "RoutingError",
     "assign_reviewer",
     "build_review_coverage",
     "build_review_population",
@@ -54,6 +57,7 @@ __all__ = [
     "build_remediation",
     "ingest_decisions_for_control",
     "load_application_owner_map",
+    "load_field_owner_map",
     "load_decisions",
     "normalize_reviewer_id",
     "write_review_coverage_csv",

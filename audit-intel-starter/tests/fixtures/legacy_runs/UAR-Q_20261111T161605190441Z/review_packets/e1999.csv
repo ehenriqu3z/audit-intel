@@ -1,0 +1,14 @@
+system,account_id,identity_id,account_type,entitlements,is_privileged,flags,assigned_reviewer,escalated,escalation_reason,original_reviewer,review_population_sha256
+directory,DIR-9001,e9001,standard,,False,R001,e1999,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+directory,DIR-9002,e9002,standard,,False,R001,e1999,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+directory,DIR-9003,e9003,standard,,False,R001,e1999,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+directory,DIR-9004,e9004,standard,,False,,e1999,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+directory,DIR-9050,e9050,standard,,False,,e1999,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+directory,DIR-9051,e9051,standard,,False,,e1999,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+directory,DIR-9060,e9060,standard,,False,,e1999,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+erp,ERP-9005,e9005,standard,PO_APPROVER,False,R001,e1999,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+erp,ERP-9006,e9006,standard,VENDOR_MGMT_VIEWER,False,R001,e1999,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+erp,ERP-9040,e9040,standard,AP_CLERK;GL_VIEWER,False,R005,e1999,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+erp,ERP-9041,e9041,standard,PO_APPROVER;VENDOR_MGMT_VIEWER,False,R005,e1999,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+erp,ERP-9042,e9042,standard,INVENTORY_CLERK;PAYROLL_VIEWER,False,R005,e1999,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+erp,ERP-9061,e9061,standard,INVENTORY_CLERK,False,,e1999,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa

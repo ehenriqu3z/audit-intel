@@ -1,0 +1,27 @@
+# Maps the raw ERP account export (erp/*_accounts.csv, column names
+# erp_user_id/acct_status/acct_kind/emp_ref/...) into the common model's
+# Account. Strict mode: any acct_status or acct_kind value not listed
+# under synonyms fails the run -- this is exactly where a code like 'L'
+# (locked) silently becoming 'active' would be an IPE failure.
+system: erp
+target: account
+
+columns:
+  account_id: erp_user_id
+  identity_key: emp_ref
+  status: acct_status
+  account_type: acct_kind
+  last_login: last_login_dt
+  created_date: created_dt
+
+id_fields:
+  - identity_key
+
+synonyms:
+  status:
+    A: active
+    I: inactive
+    L: inactive
+  account_type:
+    Std: standard
+    Svc: service

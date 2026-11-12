@@ -1,0 +1,116 @@
+# Sample client variant of UAR-Q (PLAN.md T2.3). Synthetic: the "client"
+# is illustrative and every reviewer is @example.com.
+# Schema: src/auditintel/model/control_config.py:ControlConfig
+#
+# Same engine, same rule pack, same populations as uar_quarterly.yaml. What
+# differs is config only, and every difference is listed in the run
+# manifest's `customization` block and in the evidence index:
+#   1. decision labels use the client's wording;
+#   2. standard accounts route to the business-unit owner (via an approved
+#      owner map) before the manager;
+#   3. R003's dormancy threshold is 60 days instead of 90;
+#   4. R005 is disabled, with a written rationale.
+
+control_id: UAR-Q-CV
+control_version: "1.0.0"
+as_of_date: "2026-03-31"
+review_window_start: "2026-04-01"
+review_window_end: "2026-04-14"
+remediation_sla_days: 5
+
+populations:
+  - system: hris
+    connector: csv
+    mapping: config/mappings/hris.yaml
+    current_path: hris/p1.csv
+    prior_path: hris/p0.csv
+    follow_up_path: hris/p2.csv
+    control_total_path: hris/control_totals.json
+    control_total_key: p1
+    scoping_filters:
+      - field: worker_type
+        operator: in
+        value: [employee, contractor]
+        rationale: >
+          Both employees and contractors can hold directory and ERP
+          access and must be reviewed.
+
+  - system: directory
+    connector: csv
+    mapping: config/mappings/directory.yaml
+    current_path: directory/p1.csv
+    prior_path: directory/p0.csv
+    follow_up_path: directory/p2.csv
+    control_total_path: directory/control_totals.json
+    control_total_key: p1
+    scoping_filters:
+      - field: account_type
+        operator: not_in
+        value: [disabled_placeholder]
+        rationale: >
+          Disabled-placeholder accounts are a directory housekeeping
+          artifact, never assigned to a person; excluded and logged in
+          exclusions.csv.
+
+  - system: erp
+    connector: csv
+    mapping: config/mappings/erp.yaml
+    current_path: erp/p1_accounts.csv
+    prior_path: erp/p0_accounts.csv
+    follow_up_path: erp/p2_accounts.csv
+    control_total_path: erp/control_totals.json
+    control_total_key: p1
+    entitlements:
+      mapping: config/mappings/erp_roles.yaml
+      current_path: erp/p1_roles.csv
+      prior_path: erp/p0_roles.csv
+    scoping_filters: []
+
+rule_pack: uar_core
+rule_pack_version: "1.0.0"
+# Pack-wide settings. dormant_days belongs to R003, so this client sets it
+# under R003 below instead (a setting may be given in one place only).
+rule_params: {}
+
+rules:
+  R003:
+    enabled: true
+    params:
+      dormant_days: 60
+  R005:
+    enabled: false
+    rationale: >
+      The client provisions every new ERP role through a ticketed
+      access-request control that is tested separately (synthetic ITGC
+      AR-01), so each new grant is already individually approved. The
+      control owner accepts that R005 would duplicate that control for
+      this client.
+
+decision_labels:
+  - label: Approve
+    outcome: keep
+  - label: Remove access
+    outcome: remove
+  - label: Change access
+    outcome: change
+
+reviewer_routing:
+  - strategy: application_owner
+  - strategy: field_owner
+    field: department
+    reference: business_unit_owner_map
+  - strategy: manager
+  - strategy: escalation
+
+reference_data:
+  service_account_register: config/reference/service_account_register.csv
+  privileged_catalog: config/reference/privileged_entitlement_catalog.csv
+  department_entitlement_map: config/reference/department_entitlement_map.csv
+  application_owner_map: config/reference/application_owner_map.csv
+  business_unit_owner_map: config/reference/business_unit_owner_map.csv
+
+escalation_reviewer: control-owner@example.com
+
+review_thresholds:
+  rubber_stamp_min_items: 40
+  rubber_stamp_max_median_seconds: 5

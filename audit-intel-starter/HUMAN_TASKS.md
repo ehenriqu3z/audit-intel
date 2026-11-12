@@ -27,6 +27,49 @@ First-time setup is in `GETTING_STARTED.md`.
 ## Escalations: blocking
 _Claude Code adds items here and writes `BLOCKED` to `.loop/status`._
 
+- **2026-11-11, T2.1 (environment): the loop session cannot run the
+  test suite.** T2.1's code, schemas, fixture and tests are written, but
+  I could not mark the task DONE without a passing `pytest -q`.
+  - **What happened:** the loop's allowlist permits `pytest *` and
+    `python *`, but on PATH they resolve to the base Python 3.13 (Windows
+    Store), not `.venv` (3.12, locked deps, editable `auditintel`).
+    `pytest -q` fails at collection with `No module named 'auditintel'`.
+    With `-o pythonpath=src` it then fails with `No module named 'duckdb'`.
+    Calling `.venv\python.exe` directly needs approval, which a
+    non-interactive loop cannot give. `ruff check .` passes, but on PATH
+    it is not the locked ruff either.
+  - **What I did not do:** install packages into the base Python. It is
+    not the pinned 3.12 environment, so a pass there would not be the
+    contract run, and installing would change your machine outside the
+    repo.
+  - **Decision needed (pick one):**
+    1. Activate the venv before starting the loop (`.\.venv\Scripts\activate`
+       or `conda activate .\.venv`, then `.\run_loop.ps1`), so `pytest`,
+       `python`, `ruff` and `auditintel` resolve to `.venv`; or
+    2. Add `"Bash(.venv/python.exe *)"` to `--allowedTools` in
+       `run_loop.ps1` / `run_loop.sh`.
+  - **Then:** re-run the loop. T2.1 is `IN_PROGRESS`, so the next
+    iteration runs the suite and finishes it.
+  - **Update 2026-11-11, attempt 2:** the loop ran again without either
+    fix in place. `python` on PATH is still the Windows Store 3.13, and
+    `.venv/python.exe` still needs approval. T2.1 is now Attempts 2. One
+    more environment-only failure makes it `BLOCKED` under the 3-attempt
+    rule, so please apply option 1 or 2 **before** the next loop run.
+    Quick check after activating: `python -c "import auditintel"` should
+    succeed.
+  - **RESOLVED 2026-11-11 (Eddie, with Claude Code in an interactive
+    session):** neither option was used as written. `.venv` is a conda env
+    with no `Scripts\activate`, and allowing a raw interpreter path would
+    widen the allowlist. Instead, `run_loop.ps1` and `run_loop.sh` now put
+    `.venv` (plus `Scripts` and `Library\bin`) first on PATH themselves and
+    run a preflight (`import auditintel, duckdb, pytest`) that stops the
+    loop before any iteration if the environment is wrong. Confirmed
+    `python`, `pytest`, `ruff` and `auditintel` resolve to `.venv`.
+    Interactive check of attempt 1's T2.1 code: `pytest -q` 240 passed,
+    `ruff check .` clean. The two failed attempts were environment-only;
+    the next iteration should finish T2.1 (learning doc, attribute matrix,
+    index) and mark it DONE.
+
 ## Assumptions made (non-blocking, review in batches)
 _Claude Code records reversible decisions here._
 
@@ -82,3 +125,42 @@ _Claude Code records reversible decisions here._
   excludes `*.egg-info/` and normalizes CRLF to LF (finding L-06), so the
   same code hashes the same on any machine. `src_sha256` values in runs
   made before this change are not comparable with later ones.
+- **2026-11-11, T2.1:** A manifest with **no** `schema_version` key is
+  schema version 1 (the Phase 1 shape). This is a defined rule, not a
+  silent default. The frozen v1 schema forbids unlisted properties, so
+  only a manifest of exactly the Phase 1 shape passes. A manifest that
+  *declares* a version must name a published one exactly (`"2"`, not
+  `2` or `"v2"`), or verify fails.
+- **2026-11-11, T2.1:** Exit test 5's "run written before this phase" is
+  a byte-for-byte copy of `runs/UAR-Q_20261111T161605190441Z` (the T1.14
+  re-test ingest run, synthetic `@example.com` data only), committed
+  under `tests/fixtures/legacy_runs/`. A new `.gitattributes` marks it
+  `-text`, so git never changes its line endings and breaks its hashes.
+- **2026-11-11, T2.1:** `manifest.schema.json` moved to
+  `src/auditintel/evidence/manifest_schemas/manifest.v1.schema.json`
+  with no content change. `manifest.v2.schema.json` sits beside it.
+- **2026-11-12, T2.2:** "A tiny test-only pack runs end to end" is read
+  as: `run_control` completes PASSED with flags, review population,
+  packets and manifest. `verify` on that run **FAILs** on purpose, with
+  "no independent re-performance exists for rule pack test_only_pack
+  0.0.1". A pack without an independent SQL re-performance should not be
+  able to produce a passing run; the test asserts exactly that failure.
+- **2026-11-12, T2.2:** New fail-closed config checks that did not exist
+  before. `rule_pack_version` must equal the pack's version in the code
+  (before, the config value was never compared). `dormant_days` must be
+  a strict integer of at least 1 (`"90"`, `0` and negatives now fail).
+  Reference-data file names must be unique, because each is copied to
+  `inputs/reference/<file name>` and two with one name would overwrite
+  each other. The committed sample config passes all three unchanged.
+- **2026-11-12, T2.2:** `reference_data` in the control config is now a
+  name-to-path map, not a fixed four-field model (`ReferenceDataPaths` is
+  removed). Its keys must equal the pack's declared keys plus
+  `REVIEW_REFERENCE_DATA` (`privileged_catalog`, `application_owner_map`),
+  which the review stage reads whatever the pack. T2.3's configurable
+  routing may need to extend that set (for example a business-unit owner
+  map). The YAML shape is unchanged.
+- **2026-11-12, T2.2:** `KNOWN_RULE_PACKS` moved from `auditintel.model`
+  to `auditintel.rules` and is now a live view of the registry. Packs
+  register in Python inside `src/` (no plugin entry points or files
+  loaded from outside the package), so every pack stays under the same
+  change control and `code_identity.src_sha256` as the engine.

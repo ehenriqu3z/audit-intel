@@ -6,8 +6,9 @@
 run directory, and prints `PASS`, or `FAIL` with every reason it found:
 
 1. **Manifest schema.** `manifest.json` is validated with `jsonschema`
-   against the committed `manifest.schema.json`. That is a different tool
-   from the pydantic model that wrote it.
+   against the committed schema for the version the run was written with
+   (`manifest_schemas/manifest.v<N>.schema.json`, since T2.1). That is a
+   different tool from the pydantic model that wrote it.
 2. **Hashes.** Every file in the run directory is recomputed against
    `Manifest.artifacts`. A changed, missing *or added* file fails. Each
    hash the manifest records elsewhere (config, mappings, reference data,

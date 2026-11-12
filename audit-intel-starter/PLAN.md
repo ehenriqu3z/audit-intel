@@ -297,7 +297,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 6. `pytest -q` and `ruff check .` are clean, and every task has a learning doc.
 
 ### T2.1 Manifest schema version
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** none
+- **Status:** DONE | **Attempts:** 3 | **Depends on:** none
 - **Build:**
   - Add `schema_version` to `manifest.json`.
   - Keep each published manifest schema; `verify` validates a run against the schema version it was written with.
@@ -306,7 +306,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `16-versioned-evidence.md` covers why evidence must stay verifiable after the code that wrote it has changed.
 
 ### T2.2 Pluggable rule packs
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T2.1
+- **Status:** DONE | **Attempts:** 1 | **Depends on:** T2.1
 - **Build:**
   - A `RulePack` contract: name, version, a pydantic settings model, the reference data it needs, and its rule registry.
   - A pack registry; `KNOWN_RULE_PACKS` is derived from it, not hand-maintained.
@@ -320,7 +320,7 @@ Claude Code does one task per loop iteration (see `CLAUDE.md`). Only Eddie chang
 - **Learning doc:** `17-rule-packs-as-plugins.md` covers plugin contracts, why settings get their own schema, and how this keeps change control small.
 
 ### T2.3 Client customization layer
-- **Status:** TODO | **Attempts:** 0 | **Depends on:** T2.2
+- **Status:** IN_PROGRESS | **Attempts:** 1 | **Depends on:** T2.2
 - **Build:**
   - Per-rule settings in the control config, for example `rules: {R003: {enabled: true, params: {dormant_days: 60}}}`. Disabling a rule requires a written rationale (like a scoping filter) and is listed in the manifest and evidence index.
   - Decision labels in config, each mapped to a fixed outcome (`keep`, `remove`, `change`) that remediation and coverage logic use. Replaces the hardcoded `{"retain", "revoke", "modify"}` in `review/decisions.py`.

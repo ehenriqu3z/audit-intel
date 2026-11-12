@@ -2,6 +2,13 @@
 # Runs Claude Code one task at a time until the phase completes, a task blocks, or the cap is hit.
 # Claude never commits; review COMMIT_HANDOFF.md and run its git commands yourself.
 MAX_ITERATIONS="${1:-3}"
+# Put the project venv first on PATH so python/pytest/ruff/auditintel resolve to the pinned environment.
+VENV="$(cd "$(dirname "$0")" && pwd)/.venv"
+if [ -x "$VENV/python.exe" ]; then export PATH="$VENV:$VENV/Scripts:$VENV/Library/bin:$PATH"
+elif [ -x "$VENV/bin/python" ]; then export PATH="$VENV/bin:$PATH"
+else echo "No .venv found at $VENV. See GETTING_STARTED.md."; exit 1; fi
+python -c "import auditintel, duckdb, pytest" 2>/dev/null || { echo "Preflight failed: .venv cannot import auditintel/duckdb/pytest."; exit 1; }
+echo "Preflight OK: $(command -v python)"
 mkdir -p .loop
 PROMPT="Follow the 'How each loop iteration works' section of CLAUDE.md exactly. Do one task only. Never run git commands that write. Regenerate COMMIT_HANDOFF.md, write .loop/status, and stop."
 

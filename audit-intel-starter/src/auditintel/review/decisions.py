@@ -4,16 +4,20 @@ normalizes reviewer identifiers the same way the mapping layer normalizes
 identity keys (CLAUDE.md rule 8's consistency extended to review data),
 so a decision file's reviewer references compare correctly against the
 independently-computed review population from T1.9.
+
+Decision wording is the control's, not the engine's (PLAN.md T2.3): the
+control config lists each label reviewers may use and the fixed outcome
+(`keep`, `remove`, `change`) it means. Ingestion records both; everything
+downstream (remediation, coverage) reads only the outcome.
 """
 
 from __future__ import annotations
 
 import csv
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-
-DECISION_VALUES = {"retain", "revoke", "modify"}
 
 
 class DecisionSchemaError(ValueError):
@@ -61,8 +65,12 @@ class Decision:
     account_id: str
     deciding_reviewer_id: str
     decision: str
+    """The label exactly as the reviewer recorded it (the client's wording)."""
     decision_timestamp: datetime
     comment: str
+    outcome: str
+    """The fixed outcome the configured label maps to: `keep`, `remove` or
+    `change`."""
 
 
 def normalize_reviewer_id(value: str) -> str:
@@ -80,10 +88,16 @@ they decided and when. A row missing any of these is not evidence of
 review, so it fails the load rather than becoming a default."""
 
 
-def load_decisions(path: Path) -> list[Decision]:
-    """Fails closed on a blank required field, an unrecognized `decision`
-    value or a malformed timestamp, naming the row and file -- the same strict-mode discipline
-    as the connector mapping layer (T1.5)."""
+def load_decisions(path: Path, decision_outcomes: Mapping[str, str]) -> list[Decision]:
+    """Load a decision file, mapping each label to its outcome through
+    `decision_outcomes` (the control config's `decision_labels`).
+
+    Fails closed on a blank required field, a `decision` label not in the
+    configured list (matched exactly: no case folding or synonyms), or a
+    malformed timestamp, naming the row and file -- the same strict-mode
+    discipline as the connector mapping layer (T1.5)."""
+    if not decision_outcomes:
+        raise DecisionSchemaError("no decision labels configured; nothing can be ingested")
     decisions = []
     with path.open(encoding="utf-8", newline="") as handle:
         for row_index, row in enumerate(csv.DictReader(handle), start=1):
@@ -93,10 +107,10 @@ def load_decisions(path: Path) -> list[Decision]:
                     f"{path}:{row_index}: required decision field(s) blank or missing: {blank}"
                 )
             decision_value = row["decision"]
-            if decision_value not in DECISION_VALUES:
+            if decision_value not in decision_outcomes:
                 raise DecisionSchemaError(
                     f"{path}:{row_index}: unrecognized decision {decision_value!r} "
-                    f"(expected one of {sorted(DECISION_VALUES)})"
+                    f"(configured labels: {sorted(decision_outcomes)})"
                 )
             try:
                 timestamp = datetime.fromisoformat(row["decision_timestamp"])
@@ -113,6 +127,7 @@ def load_decisions(path: Path) -> list[Decision]:
                     decision=decision_value,
                     decision_timestamp=timestamp,
                     comment=row["comment"],
+                    outcome=decision_outcomes[decision_value],
                 )
             )
     return decisions

@@ -1,0 +1,10 @@
+exception_type,details_json
+late,"{""account_id"": ""DIR-1051"", ""days_late"": 2, ""system"": ""directory""}"
+late,"{""account_id"": ""DIR-1052"", ""days_late"": 3, ""system"": ""directory""}"
+non_response,"{""account_id"": ""DIR-1053"", ""system"": ""directory""}"
+non_response,"{""account_id"": ""DIR-1054"", ""system"": ""directory""}"
+non_response,"{""account_id"": ""DIR-1055"", ""system"": ""directory""}"
+rubber_stamp,"{""item_count"": 90, ""reviewer_id"": ""e1000"", ""seconds_between_decisions"": 3.0}"
+self_review,"{""account_id"": ""DIR-1048"", ""reviewer_id"": ""e1048"", ""system"": ""directory""}"
+unremediated_revoke,"{""account_id"": ""DIR-9002"", ""identity_key"": ""e9002"", ""system"": ""directory""}"
+wrong_reviewer,"{""account_id"": ""DIR-1049"", ""assigned_reviewer_id"": ""e1047"", ""deciding_reviewer_id"": ""e1050"", ""system"": ""directory""}"

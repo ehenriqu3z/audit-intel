@@ -3,11 +3,15 @@ ControlConfig) that let the engine stay system-agnostic. See PLAN.md T1.3."""
 
 from auditintel.model.account import Account, AccountStatus, AccountType
 from auditintel.model.control_config import (
-    KNOWN_RULE_PACKS,
+    DECISION_OUTCOMES,
+    REVIEW_REFERENCE_DATA,
+    ROUTING_FIELDS,
     ControlConfig,
+    DecisionLabel,
     EntitlementSourceConfig,
     PopulationConfig,
-    ReferenceDataPaths,
+    RoutingStep,
+    RuleSetting,
     ScopingFilter,
     load_control_config,
 )
@@ -21,18 +25,22 @@ from auditintel.model.reference_data import (
 )
 
 __all__ = [
-    "KNOWN_RULE_PACKS",
+    "DECISION_OUTCOMES",
+    "REVIEW_REFERENCE_DATA",
+    "ROUTING_FIELDS",
     "Account",
     "AccountStatus",
     "AccountType",
     "ControlConfig",
+    "DecisionLabel",
     "Entitlement",
     "Identity",
     "IdentityStatus",
     "EntitlementSourceConfig",
     "PopulationConfig",
     "ReferenceDataMetadata",
-    "ReferenceDataPaths",
+    "RoutingStep",
+    "RuleSetting",
     "ScopingFilter",
     "WorkerType",
     "ensure_reference_data_effective",

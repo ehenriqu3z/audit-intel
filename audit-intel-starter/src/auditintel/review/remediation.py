@@ -1,6 +1,7 @@
-"""Remediation verification (PLAN.md T1.10): every `revoke` decision is
-checked against the P2 (follow-up) extract, never assumed closed just
-because a decision was recorded. A revoke absent from P2 is `remediated`;
+"""Remediation verification (PLAN.md T1.10): every decision whose
+configured label means the `remove` outcome (PLAN.md T2.3) is checked
+against the P2 (follow-up) extract, never assumed closed just because a
+decision was recorded. A removal absent from P2 is `remediated`;
 present past the SLA deadline is `late`; present but still within the SLA
 window is `open`.
 """
@@ -14,6 +15,10 @@ from pathlib import Path
 from auditintel.io_utils import write_csv
 from auditintel.review.decisions import Decision
 from auditintel.review.population import ReviewItem
+
+REMOVE_OUTCOME = "remove"
+"""The fixed outcome (`model.DECISION_OUTCOMES`) that requires access to be
+taken away, and so remediated. An outcome, never a client's label."""
 
 REMEDIATION_FIELDS = [
     "system", "account_id", "identity_id", "decision_timestamp", "sla_deadline", "status",
@@ -41,7 +46,7 @@ def build_remediation(
     items_by_key = {(item.system, item.account_id): item for item in review_items}
     rows = []
     for decision in decisions:
-        if decision.decision != "revoke":
+        if decision.outcome != REMOVE_OUTCOME:
             continue
         key = (decision.system, decision.account_id)
         item = items_by_key.get(key)

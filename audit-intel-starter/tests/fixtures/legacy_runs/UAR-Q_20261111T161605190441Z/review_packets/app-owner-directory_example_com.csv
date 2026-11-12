@@ -1,0 +1,4 @@
+system,account_id,identity_id,account_type,entitlements,is_privileged,flags,assigned_reviewer,escalated,escalation_reason,original_reviewer,review_population_sha256
+directory,DIR-ORPHAN-01,,service,,False,R002,app-owner-directory@example.com,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+directory,DIR-ORPHAN-02,,service,,False,R002,app-owner-directory@example.com,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa
+directory,svc-backup-01,,service,,False,,app-owner-directory@example.com,False,,,fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa

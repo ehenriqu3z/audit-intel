@@ -1,0 +1,13 @@
+system,hop,left_label,left_value,right_label,right_value,status
+directory,control_total_vs_raw_count,control_total,217,raw_row_count,217,OK
+directory,in_scope_vs_normalized,in_scope_count,217,normalized_count,217,OK
+directory,raw_count_vs_snapshot_rows,raw_row_count,217,snapshot_row_count,217,OK
+directory,snapshot_rows_vs_in_scope_plus_excluded,snapshot_row_count,217,in_scope_plus_excluded,217,OK
+erp,control_total_vs_raw_count,control_total,79,raw_row_count,79,OK
+erp,in_scope_vs_normalized,in_scope_count,79,normalized_count,79,OK
+erp,raw_count_vs_snapshot_rows,raw_row_count,79,snapshot_row_count,79,OK
+erp,snapshot_rows_vs_in_scope_plus_excluded,snapshot_row_count,79,in_scope_plus_excluded,79,OK
+hris,control_total_vs_raw_count,control_total,201,raw_row_count,201,OK
+hris,in_scope_vs_normalized,in_scope_count,201,normalized_count,201,OK
+hris,raw_count_vs_snapshot_rows,raw_row_count,201,snapshot_row_count,201,OK
+hris,snapshot_rows_vs_in_scope_plus_excluded,snapshot_row_count,201,in_scope_plus_excluded,201,OK

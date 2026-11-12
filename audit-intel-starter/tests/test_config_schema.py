@@ -76,12 +76,15 @@ def test_review_window_ending_before_as_of_date_is_rejected() -> None:
 
 def test_reference_data_with_full_approval_metadata_is_accepted() -> None:
     config = load_control_config(SAMPLE_CONFIG_PATH)
-    for ref_path in (
-        config.reference_data.service_account_register,
-        config.reference_data.privileged_catalog,
-        config.reference_data.department_entitlement_map,
-        config.reference_data.application_owner_map,
-    ):
+    # Since T2.2 `reference_data` is a name-to-path map checked against the
+    # rule pack's declared keys; the four Phase 1 files are all still here.
+    assert sorted(config.reference_data) == [
+        "application_owner_map",
+        "department_entitlement_map",
+        "privileged_catalog",
+        "service_account_register",
+    ]
+    for ref_path in config.reference_data.values():
         metadata = load_reference_data_metadata(REPO_ROOT / ref_path)
         ensure_reference_data_effective(metadata, as_of_date=config.as_of_date)
 

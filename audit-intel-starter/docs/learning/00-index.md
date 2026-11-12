@@ -23,3 +23,5 @@ the Engine, or Results out.
 | 13 | [13-auditing-the-auditor-tool.md](13-auditing-the-auditor-tool.md) | T1.13 | How findings are written, how severity is judged, and why independence matters |
 | 14 | [14-remediation-and-retest.md](14-remediation-and-retest.md) | T1.14 | Closing findings by re-performing the procedure that found them, binding review to content, and accepting with rationale |
 | 15 | [15-phase-1-recap.md](15-phase-1-recap.md) | T1.15 | The whole run and evidence flow in one diagram, and what the phase taught |
+| 16 | [16-versioned-evidence.md](16-versioned-evidence.md) | T2.1 | Why evidence must stay verifiable after the code that wrote it changes: schema versions, frozen schemas, and a legacy run as proof |
+| 17 | [17-rule-packs-as-plugins.md](17-rule-packs-as-plugins.md) | T2.2 | Plugin contracts, why rule settings get their own schema, and how a pack contract keeps change control small |

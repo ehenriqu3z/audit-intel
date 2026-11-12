@@ -38,6 +38,7 @@ def _decision(
     return Decision(
         system=system, account_id=account_id, deciding_reviewer_id=deciding_reviewer_id,
         decision=decision, decision_timestamp=timestamp, comment="",
+        outcome={"retain": "keep", "revoke": "remove", "modify": "change"}[decision],
     )
 
 

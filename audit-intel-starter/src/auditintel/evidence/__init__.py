@@ -15,13 +15,18 @@ from auditintel.evidence.code_identity import (
     run_classification,
 )
 from auditintel.evidence.manifest import (
+    MANIFEST_SCHEMA_VERSION,
+    PRE_VERSIONING_SCHEMA_VERSION,
+    PUBLISHED_SCHEMA_VERSIONS,
     CodeIdentityRecord,
+    CustomizationEvidence,
     FlagsEvidence,
     Manifest,
     ReferenceDataHashes,
     ReviewIngestionEvidence,
     ReviewPopulationEvidence,
     SourceEvidence,
+    declared_schema_version,
     generate_manifest_schema,
     manifest_schema_path,
 )
@@ -30,6 +35,7 @@ from auditintel.evidence.run import (
     REVIEW_PACKETS_DIR,
     RunContext,
     create_run_directory,
+    customization_evidence,
     generate_run_id,
 )
 from auditintel.evidence.run_log import RunLog
@@ -37,9 +43,13 @@ from auditintel.evidence.snapshot import SnapshotResult, write_snapshot
 
 __all__ = [
     "INPUTS_DIR",
+    "MANIFEST_SCHEMA_VERSION",
+    "PRE_VERSIONING_SCHEMA_VERSION",
+    "PUBLISHED_SCHEMA_VERSIONS",
     "REVIEW_PACKETS_DIR",
     "CodeIdentity",
     "CodeIdentityRecord",
+    "CustomizationEvidence",
     "FlagsEvidence",
     "Manifest",
     "ReferenceDataHashes",
@@ -51,6 +61,8 @@ __all__ = [
     "SourceEvidence",
     "compute_code_identity",
     "create_run_directory",
+    "customization_evidence",
+    "declared_schema_version",
     "generate_manifest_schema",
     "generate_run_id",
     "git_head",

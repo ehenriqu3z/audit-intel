@@ -40,7 +40,8 @@ from auditintel.evidence.verify import RECONCILIATION_HOPS, VerifyResult, verify
 ARTIFACT_ATTRIBUTES: tuple[tuple[str, tuple[str, ...], str], ...] = (
     # (run-relative glob, attribute IDs supported, how to re-perform)
     ("manifest.json", ("A13", "A14", "A15"),
-     "Validate against manifest.schema.json; `auditintel verify` recomputes every hash it lists."),
+     "Validate against manifest_schemas/manifest.v<schema_version>.schema.json (v1 if the key "
+     "is absent); `auditintel verify` recomputes every hash it lists."),
     ("run_log.jsonl", ("A03", "A12", "A16"),
      "Read in order: each step's PASSED/FAILED status, including reference-data approval checks."),
     ("reconciliation.csv", ("A01",),
@@ -121,6 +122,41 @@ def attributes_for(rel_path: str) -> tuple[tuple[str, ...], str] | None:
 # --- EVIDENCE_INDEX.md ---------------------------------------------------------
 
 
+def _customization_section(manifest: dict[str, Any]) -> list[str]:
+    """How this control is customized (PLAN.md T2.3), from the manifest's
+    `customization` record, which verify has already agreed to the copied
+    config. Disabled rules are listed with their rationale, like scoping
+    filters, so a reader sees what the control does *not* detect."""
+    lines = ["## Client customization", ""]
+    custom = manifest.get("customization")
+    if custom is None:
+        return lines + [
+            "Not recorded: this run's manifest predates schema version 3. It ran the fixed "
+            "Phase 1 behaviour (every rule, labels retain/revoke/modify, routing "
+            "application_owner > manager > escalation).",
+            "",
+        ]
+    settings = ", ".join(f"`{k}` = {v}" for k, v in sorted(custom["rule_settings"].items()))
+    lines.append(f"- Rules run: {', '.join(custom['rules_enabled'])}")
+    lines.append(f"- Effective rule settings: {settings or 'none'}")
+    for rule_id, params in sorted(custom["rule_overrides"].items()):
+        overrides = ", ".join(f"`{k}` = {v}" for k, v in sorted(params.items()))
+        lines.append(f"- Per-rule override: {rule_id}: {overrides}")
+    if custom["rules_disabled"]:
+        lines.append("- Rules disabled (with rationale):")
+        lines += [f"  - **{d['rule_id']}**: {d['rationale']}" for d in custom["rules_disabled"]]
+    else:
+        lines.append("- Rules disabled: none")
+    labels = ", ".join(f"`{d['label']}` = {d['outcome']}" for d in custom["decision_labels"])
+    lines.append(f"- Decision labels (label = outcome): {labels}")
+    steps = [
+        s["strategy"] + (f" ({s['field']} via {s['reference']})" if s.get("field") else "")
+        for s in custom["reviewer_routing"]
+    ]
+    lines.append(f"- Reviewer routing, in order: {' > '.join(steps)}")
+    return lines + [""]
+
+
 def _evidence_index(run_dir: Path, manifest: dict[str, Any], verify: VerifyResult) -> str:
     rows = dict(manifest["artifacts"])
     rows["manifest.json"] = _sha256(run_dir / "manifest.json")
@@ -131,6 +167,7 @@ def _evidence_index(run_dir: Path, manifest: dict[str, Any], verify: VerifyResul
         f"- Control: {manifest['control_id']} v{manifest['control_version']}",
         f"- As-of date: {manifest['as_of_date']}",
         f"- Run status: {manifest['status']}; classification: {manifest['run_classification']}",
+        f"- Manifest schema version: {manifest.get('schema_version', '1 (pre-versioning)')}",
         f"- Verify result at packaging: **{'PASS' if verify.passed else 'FAIL'}**",
         "",
         "Each run artifact, its SHA-256, the control attributes "
@@ -141,6 +178,9 @@ def _evidence_index(run_dir: Path, manifest: dict[str, Any], verify: VerifyResul
         "the two files the manifest cannot cover (see `UNHASHED_RUN_FILES`).",
         "",
         "To re-perform everything at once: `auditintel verify runs/<run_id>`.",
+        "",
+        *_customization_section(manifest),
+        "## Artifacts",
         "",
         "| Artifact | SHA-256 | Attributes | How to re-perform |",
         "| --- | --- | --- | --- |",

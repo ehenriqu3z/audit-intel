@@ -11,6 +11,27 @@ All five rules read already-matched, already-reconciled, in-scope data
 their entitlements, enriched with a `privileged` flag by cross-referencing
 `config/reference/privileged_entitlement_catalog.csv`.
 
+Since PLAN.md T2.2, `uar_core` is registered as a `RulePack`
+(`src/auditintel/rules/pack.py`): it declares its name and version, its
+settings model, and the reference data it reads (`service_account_register`,
+`privileged_catalog`, `department_entitlement_map`). A control config must
+name the same version and supply exactly those reference-data keys plus the
+ones the review stage reads (`privileged_catalog`, `application_owner_map`).
+The port changed no rule logic.
+
+**Per-rule client settings (PLAN.md T2.3).** A control config may list
+rules under `rules:`, by ID. Each entry can disable the rule
+(`enabled: false`, which requires a written `rationale`) or override
+parameters that belong to that rule (`params:`). The pack declares which
+settings belong to which rule: in `uar_core`, only `dormant_days`, which
+belongs to R003. A setting may be given in one place only (pack-wide in
+`rule_params`, or under its rule), never both. A disabled rule does not
+run in the engine and is not re-performed in DuckDB, and the run manifest's
+`customization` block and the evidence index list it with its rationale.
+Disabling every rule fails the config. The rule logic in this document is
+the same under every config; only the parameter values and the set of
+rules that run differ.
+
 ## R001: Terminated But Active
 
 - **Objective:** detect an account that is active in-scope while its
@@ -69,8 +90,12 @@ their entitlements, enriched with a `privileged` flag by cross-referencing
   entitlement flagged `privileged` (via the privileged-entitlement
   catalog), flag if the account has never logged in (`last_login` is
   null), or if `(as_of_date - last_login).days > dormant_days`.
-- **Parameters:** `dormant_days` (from `rule_params` in control config;
-  `90` in the sample control).
+- **Parameters:** `dormant_days` (from `rule_params`, or from
+  `rules: {R003: {params: ...}}` in the control config; `90` in the
+  standard control, `60` in the sample client variant). Validated before any run by the pack's
+  settings model `UarCoreSettings` (PLAN.md T2.2): required, an integer
+  of at least 1, and no other setting is accepted, so a misspelling such
+  as `dormant_dayz` fails the config instead of running on a default.
 - **Boundary behavior:** an account dormant for *exactly* `dormant_days`
   must **not** flag (strictly greater-than); `dormant_days + 1` must
   flag. A privileged account that has never logged in always flags,

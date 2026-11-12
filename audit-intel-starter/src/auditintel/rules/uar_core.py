@@ -12,9 +12,19 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from auditintel.engine import MATCHED, UNMATCHED
-from auditintel.rules.context import RuleContext, matched_identity
+from auditintel.rules.context import (
+    RuleContext,
+    build_rule_context,
+    load_department_entitlement_map,
+    load_privileged_catalog,
+    load_service_account_register,
+    matched_identity,
+)
 from auditintel.rules.flag import Flag
+from auditintel.rules.pack import RulePack, RulePackInputs
 
 RULE_PACK_NAME = "uar_core"
 RULE_PACK_VERSION = "1.0.0"
@@ -195,3 +205,62 @@ def evaluate_all(context: RuleContext) -> list[Flag]:
     for rule_id in sorted(RULE_REGISTRY):
         flags.extend(RULE_REGISTRY[rule_id](context))
     return flags
+
+
+class UarCoreSettings(BaseModel):
+    """The settings `uar_core` accepts in a control config's `rule_params`
+    (docs/audit/rule-specifications.md, "Parameters"). Strict and closed:
+    a missing, misspelled or wrongly typed setting fails config validation
+    (PLAN.md T2.2) instead of raising mid-run or being ignored."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+
+    dormant_days: int = Field(ge=1)
+    """R003: a privileged account dormant for *more than* this many days
+    as of `as_of_date` flags; exactly this many does not."""
+
+
+UAR_CORE_REFERENCE_DATA = frozenset(
+    {"service_account_register", "privileged_catalog", "department_entitlement_map"}
+)
+"""Reference data `uar_core` reads: R002 (service register), R003
+(privileged catalog), R004 (department-to-entitlement map)."""
+
+
+def build_uar_core_context(inputs: RulePackInputs) -> RuleContext:
+    """Assemble `RuleContext` from generic run inputs. The only place the
+    pack touches files: the reference-data paths the config supplied for
+    the keys this pack declared."""
+    settings = inputs.settings
+    if not isinstance(settings, UarCoreSettings):
+        raise TypeError(f"uar_core expects UarCoreSettings, got {type(settings).__name__}")
+    reference = inputs.reference_paths
+    return build_rule_context(
+        as_of_date=inputs.as_of_date,
+        dormant_days=settings.dormant_days,
+        identities=inputs.data.identities,
+        accounts=inputs.data.accounts,
+        match_records=inputs.data.match_records,
+        entitlements_p1=inputs.data.all_entitlements_p1(),
+        entitlements_p0=inputs.data.all_entitlements_p0(),
+        privileged_catalog=load_privileged_catalog(reference["privileged_catalog"]),
+        service_register=load_service_account_register(reference["service_account_register"]),
+        department_entitlement_map=load_department_entitlement_map(
+            reference["department_entitlement_map"]
+        ),
+        entitlement_systems=inputs.entitlement_systems,
+    )
+
+
+UAR_CORE = RulePack(
+    name=RULE_PACK_NAME,
+    version=RULE_PACK_VERSION,
+    settings_model=UarCoreSettings,
+    reference_data=UAR_CORE_REFERENCE_DATA,
+    rules=RULE_REGISTRY,
+    build_context=build_uar_core_context,
+    rule_settings={"R003": frozenset({"dormant_days"})},
+)
+"""`uar_core` on the `RulePack` contract. Same rule functions, same
+registry and same rule-ID evaluation order as `evaluate_all`, so its flags
+are unchanged (PLAN.md T2.2: port with no logic change)."""

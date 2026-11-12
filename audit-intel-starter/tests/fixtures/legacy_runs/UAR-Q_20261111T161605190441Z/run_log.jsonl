@@ -1,0 +1,20 @@
+{"control_id": "UAR-Q", "run_id": "UAR-Q_20261111T161605190441Z", "status": "PASSED", "step": "start_run", "timestamp": "2026-11-11T16:16:05.191444+00:00"}
+{"inputs_dir": "inputs", "status": "PASSED", "step": "copy_inputs", "timestamp": "2026-11-11T16:16:05.222836+00:00"}
+{"approved_by": "IT Security Manager", "approved_on": "2026-01-15", "effective_through": "2026-12-31", "name": "service_account_register", "status": "PASSED", "step": "check_reference_data", "timestamp": "2026-11-11T16:16:05.223836+00:00", "version": "1.0.0"}
+{"approved_by": "IT Security Manager", "approved_on": "2026-01-15", "effective_through": "2026-12-31", "name": "privileged_catalog", "status": "PASSED", "step": "check_reference_data", "timestamp": "2026-11-11T16:16:05.225837+00:00", "version": "1.0.0"}
+{"approved_by": "HR Director", "approved_on": "2026-01-15", "effective_through": "2026-12-31", "name": "department_entitlement_map", "status": "PASSED", "step": "check_reference_data", "timestamp": "2026-11-11T16:16:05.226836+00:00", "version": "1.0.0"}
+{"approved_by": "IT Security Manager", "approved_on": "2026-01-15", "effective_through": "2026-12-31", "name": "application_owner_map", "status": "PASSED", "step": "check_reference_data", "timestamp": "2026-11-11T16:16:05.227471+00:00", "version": "1.0.0"}
+{"name": "control_totals/hris/control_totals.json", "sha256": "61cda821f720a5d58a884864950e6e14a72f01fb18e1dd131813952587ad3e25", "status": "PASSED", "step": "copy_input", "timestamp": "2026-11-11T16:16:05.231579+00:00"}
+{"name": "control_totals/directory/control_totals.json", "sha256": "0874bafa0933ddc9b42618b73270feaec68043fa1ed8a8889b357eedfa11680b", "status": "PASSED", "step": "copy_input", "timestamp": "2026-11-11T16:16:05.236579+00:00"}
+{"name": "control_totals/erp/control_totals.json", "sha256": "13b5dff79f5eec4ed796cf2aabe19c534b5df804a5ea82be69c030d2f3d042ba", "status": "PASSED", "step": "copy_input", "timestamp": "2026-11-11T16:16:05.239108+00:00"}
+{"raw_row_count": 201, "snapshot_sha256": "e899b7c72a4b2bdcc01b5d48a99d3ff86aa772c089dbafe2ed706ab385909882", "status": "PASSED", "step": "write_snapshot", "system": "hris", "timestamp": "2026-11-11T16:16:05.803905+00:00"}
+{"raw_row_count": 217, "snapshot_sha256": "3b28fa1827bb2363a9f940f2492746ef25dfc32b2cad34e539e3ec9c4b5b26cf", "status": "PASSED", "step": "write_snapshot", "system": "directory", "timestamp": "2026-11-11T16:16:05.814443+00:00"}
+{"raw_row_count": 79, "snapshot_sha256": "daa8088443c2697f818c1815cb47be250a21c2f2df038437ea00e65c9cffadc9", "status": "PASSED", "step": "write_snapshot", "system": "erp", "timestamp": "2026-11-11T16:16:05.822445+00:00"}
+{"flag_count": 16, "rule_pack": "uar_core", "status": "PASSED", "step": "evaluate_rules", "timestamp": "2026-11-11T16:16:05.855412+00:00"}
+{"item_count": 296, "packet_count": 6, "review_population_sha256": "fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa", "status": "PASSED", "step": "build_review_population", "timestamp": "2026-11-11T16:16:05.881949+00:00"}
+{"name": "decisions.csv", "sha256": "8bc4fd27bb1b19f5f8512e7898ee3a5ab471af1abcbaeb8c8f6483bbc2edad4d", "status": "PASSED", "step": "copy_input", "timestamp": "2026-11-11T16:16:05.885948+00:00"}
+{"review_population_sha256": "fc5ac3cddd07f5303eae2006f841a697a4ec4dc534cdb7ebc48fcf5fb12e78fa", "status": "PASSED", "step": "bind_decisions", "timestamp": "2026-11-11T16:16:05.886949+00:00"}
+{"sha256": "3ef5de8536bf8050c37474711a0aa84ef44416cf8449e9967eee567df2133ddf", "status": "PASSED", "step": "write_follow_up_snapshot", "system": "directory", "timestamp": "2026-11-11T16:16:05.933744+00:00"}
+{"sha256": "d4debd21701642a0a29c787a96a79aaaed36e4ec8b8162f273131f4fab23ec55", "status": "PASSED", "step": "write_follow_up_snapshot", "system": "erp", "timestamp": "2026-11-11T16:16:05.937744+00:00"}
+{"coverage_count": 296, "exception_count": 9, "status": "PASSED", "step": "ingest_decisions", "timestamp": "2026-11-11T16:16:05.946802+00:00"}
+{"failure_reason": null, "status": "PASSED", "step": "finalize", "timestamp": "2026-11-11T16:16:06.117438+00:00"}
